@@ -14,6 +14,7 @@ import { useTheme } from "@/theme";
 import { OfflineBanner, StateView } from "@/components/StateView";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 import { RecentlyViewedStrip } from "@/components/RecentlyViewedStrip";
+import { RecommendationsSection } from "@/components/RecommendationsSection";
 
 const deals = [
   {
@@ -108,6 +109,7 @@ export default function Home() {
       />
 
       <RecentlyViewedStrip />
+      <RecommendationsSection title="YOU MAY ALSO LIKE" />
 
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
