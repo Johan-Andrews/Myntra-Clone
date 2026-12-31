@@ -1,4 +1,5 @@
 const orderService = require("../services/orderService");
+const notificationService = require("../services/notificationService");
 
 async function createOrder(req, res, next) {
   try {
@@ -19,4 +20,21 @@ async function getUserOrders(req, res, next) {
   }
 }
 
-module.exports = { createOrder, getUserOrders };
+async function updateOrderStatus(req, res, next) {
+  try {
+    const { order, notificationJob } = await notificationService.updateOrderStatusAndNotify(
+      req.user._id,
+      req.params.id,
+      req.body.status
+    );
+    notificationService.runInBackground(
+      req,
+      notificationService.processDueJobs({ limit: 10, jobIds: [notificationJob._id] })
+    );
+    return res.status(200).json({ order });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+module.exports = { createOrder, getUserOrders, updateOrderStatus };

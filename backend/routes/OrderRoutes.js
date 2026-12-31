@@ -14,6 +14,10 @@ const createOrderSchema = z.object({
   simulatePaymentFailure: z.boolean().optional().default(false),
 });
 
+const statusUpdateSchema = z.object({
+  status: z.enum(["Pending", "Processing", "Shipped", "Delivered", "Cancelled"]),
+});
+
 router.post("/create", requireAuth, validate({ body: createOrderSchema }), orderController.createOrder);
 router.post(
   "/create/:userId",
@@ -29,6 +33,15 @@ router.get(
   validate({ params: z.object({ userid: z.string().regex(objectIdRegex) }) }),
   requireSelfParam("userid"),
   orderController.getUserOrders
+);
+router.patch(
+  "/:id/status",
+  requireAuth,
+  validate({
+    params: z.object({ id: z.string().regex(objectIdRegex) }),
+    body: statusUpdateSchema,
+  }),
+  orderController.updateOrderStatus
 );
 
 module.exports = router;
