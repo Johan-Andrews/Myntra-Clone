@@ -1,3 +1,4 @@
+const path = require("path");
 const mongoose = require("mongoose");
 const { MongoMemoryReplSet } = require("mongodb-memory-server");
 const Product = require("../models/Product");
@@ -46,6 +47,12 @@ function summarizeExplain(explainResult) {
 }
 
 async function runBenchmark() {
+  if (!process.env.MONGOMS_DOWNLOAD_DIR) {
+    process.env.MONGOMS_DOWNLOAD_DIR = path.resolve(
+      __dirname,
+      "../node_modules/.cache/mongodb-memory-server"
+    );
+  }
   const replSet = await MongoMemoryReplSet.create({
     replSet: { count: 1, storageEngine: "wiredTiger" },
   });
