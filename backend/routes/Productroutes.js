@@ -1,25 +1,23 @@
 const express = require("express");
-const Product = require("../models/Product");
+const { z } = require("zod");
+const catalogController = require("../controllers/catalogController");
+const { optionalAuth } = require("../middleware/auth");
+const { validate } = require("../middleware/validate");
+
 const router = express.Router();
 
-router.get("/", async (req, res) => {
-  try {
-    const categories = await Product.find();
-    res.status(200).json(categories);
-  } catch (error) {
-    console.log(error);
-    return res.status(500).json({ message: "Something went wrong" });
-  }
+const objectIdRegex = /^[0-9a-fA-F]{24}$/;
+
+const listQuerySchema = z.object({
+  category: z.string().trim().max(80).optional(),
+  search: z.string().trim().max(120).optional(),
 });
 
-router.get("/:id", async (req, res) => {
-  const productid = req.params.id;
-  try {
-    const product = await Product.findById(productid);
-    res.status(200).json(product);
-  } catch (error) {
-    console.log(error);
-    return res.status(500).json({ message: "Something went wrong" });
-  }
+const idParamSchema = z.object({
+  id: z.string().regex(objectIdRegex, "Invalid product ID"),
 });
+
+router.get("/", optionalAuth, validate({ query: listQuerySchema }), catalogController.getProducts);
+router.get("/:id", optionalAuth, validate({ params: idParamSchema }), catalogController.getProductById);
+
 module.exports = router;

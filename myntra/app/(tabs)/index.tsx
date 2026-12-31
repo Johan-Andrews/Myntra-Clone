@@ -1,83 +1,18 @@
+import React, { useCallback, useEffect, useState } from "react";
 import {
-  ScrollView,
-  View,
-  Text,
   Image,
-  TouchableOpacity,
+  ScrollView,
   StyleSheet,
-  ActivityIndicator,
+  Text,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import { useRouter } from "expo-router";
-import { Search, ChevronRight } from "lucide-react-native";
-import React, { useEffect, useState } from "react";
-import { useAuth } from "@/context/AuthContext";
-import axios from "axios";
-
-// const categories = [
-//   {
-//     id: 1,
-//     name: "Men",
-//     image:
-//       "https://images.unsplash.com/photo-1617137968427-85924c800a22?w=500&auto=format&fit=crop",
-//   },
-//   {
-//     id: 2,
-//     name: "Women",
-//     image:
-//       "https://images.unsplash.com/photo-1618244972963-dbad0c4abf18?w=500&auto=format&fit=crop",
-//   },
-//   {
-//     id: 3,
-//     name: "Kids",
-//     image:
-//       "https://images.unsplash.com/photo-1622290291468-a28f7a7dc6a8?w=500&auto=format&fit=crop",
-//   },
-//   {
-//     id: 4,
-//     name: "Beauty",
-//     image:
-//       "https://images.unsplash.com/photo-1596462502278-27bfdc403348?w=500&auto=format&fit=crop",
-//   },
-// ];
-
-// const products = [
-//   {
-//     id: 1,
-//     name: "Casual White T-Shirt",
-//     brand: "Roadster",
-//     price: "₹499",
-//     discount: "60% OFF",
-//     image:
-//       "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=500&auto=format&fit=crop",
-//   },
-//   {
-//     id: 2,
-//     name: "Denim Jacket",
-//     brand: "Levis",
-//     price: "₹2499",
-//     discount: "40% OFF",
-//     image:
-//       "https://images.unsplash.com/photo-1523205771623-e0faa4d2813d?w=500&auto=format&fit=crop",
-//   },
-//   {
-//     id: 3,
-//     name: "Summer Dress",
-//     brand: "ONLY",
-//     price: "₹1299",
-//     discount: "50% OFF",
-//     image:
-//       "https://images.unsplash.com/photo-1515372039744-b8f02a3ae446?w=500&auto=format&fit=crop",
-//   },
-//   {
-//     id: 4,
-//     name: "Classic Sneakers",
-//     brand: "Nike",
-//     price: "₹3499",
-//     discount: "30% OFF",
-//     image:
-//       "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=500&auto=format&fit=crop",
-//   },
-// ];
+import { ChevronRight, Search } from "lucide-react-native";
+import { api, extractApiError } from "@/services/api";
+import { useTheme } from "@/theme";
+import { OfflineBanner, StateView } from "@/components/StateView";
+import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 
 const deals = [
   {
@@ -96,40 +31,71 @@ const deals = [
 
 export default function Home() {
   const router = useRouter();
-  const [isLoading, setIsLoading] = useState(false);
-  const [product, setproduct] = useState<any>(null);
-  const [categories, setcategories] = useState<any>(null);
-  const { user } = useAuth();
-  const handleProductPress = (productId: number) => {
-    if (!user) {
-      router.push("/login");
-    } else {
-      router.push(`/product/${productId}`);
+  const { palette } = useTheme();
+  const { isOffline } = useNetworkStatus();
+  const [isLoading, setIsLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState("");
+  const [products, setProducts] = useState<any[]>([]);
+  const [categories, setCategories] = useState<any[]>([]);
+
+  const fetchCatalog = useCallback(async () => {
+    try {
+      setIsLoading(true);
+      setErrorMessage("");
+      const [catRes, prodRes] = await Promise.all([
+        api.get("/category"),
+        api.get("/product"),
+      ]);
+      setCategories(Array.isArray(catRes.data) ? catRes.data : []);
+      setProducts(Array.isArray(prodRes.data) ? prodRes.data : []);
+    } catch (error) {
+      setErrorMessage(extractApiError(error).message);
+    } finally {
+      setIsLoading(false);
     }
-  };
-  useEffect(() => {
-    const fetchproduct = async () => {
-      try {
-        setIsLoading(true);
-        const cat = await axios.get("https://myntra-clone-xj36.onrender.com/category");
-        const product = await axios.get("https://myntra-clone-xj36.onrender.com/product");
-        setcategories(cat.data);
-        setproduct(product.data);
-      } catch (error) {
-        console.log(error);
-        setIsLoading(false);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    fetchproduct();
   }, []);
+
+  useEffect(() => {
+    fetchCatalog();
+  }, [fetchCatalog]);
+
+  const handleProductPress = (productId: string) => {
+    router.push(`/product/${productId}`);
+  };
+
+  if (isLoading && products.length === 0) {
+    return <StateView mode="loading" message="Loading catalog..." />;
+  }
+
+  if (errorMessage && products.length === 0) {
+    return (
+      <StateView
+        mode={isOffline ? "offline" : "error"}
+        title={isOffline ? "You are offline" : "Unable to load store"}
+        message={errorMessage}
+        actionLabel="Retry"
+        onAction={fetchCatalog}
+      />
+    );
+  }
+
   return (
-    <ScrollView style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.logo}>MYNTRA</Text>
-        <TouchableOpacity style={styles.searchButton}>
-          <Search size={24} color="#3e3e3e" />
+    <ScrollView style={[styles.container, { backgroundColor: palette.background }]}>
+      {isOffline ? <OfflineBanner /> : null}
+      <View
+        style={[
+          styles.header,
+          { backgroundColor: palette.surface, borderBottomColor: palette.border },
+        ]}
+      >
+        <Text style={[styles.logo, { color: palette.textPrimary }]}>MYNTRA</Text>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Search categories and products"
+          style={styles.searchButton}
+          onPress={() => router.push("/(tabs)/categories")}
+        >
+          <Search size={24} color={palette.textPrimary} />
         </TouchableOpacity>
       </View>
 
@@ -142,10 +108,17 @@ export default function Home() {
 
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>SHOP BY CATEGORY</Text>
-          <TouchableOpacity style={styles.viewAll}>
-            <Text style={styles.viewAllText}>View All</Text>
-            <ChevronRight size={20} color="#ff3f6c" />
+          <Text style={[styles.sectionTitle, { color: palette.textPrimary }]}>
+            SHOP BY CATEGORY
+          </Text>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="View all categories"
+            style={styles.viewAll}
+            onPress={() => router.push("/(tabs)/categories")}
+          >
+            <Text style={[styles.viewAllText, { color: palette.primary }]}>View All</Text>
+            <ChevronRight size={20} color={palette.primary} />
           </TouchableOpacity>
         </View>
         <ScrollView
@@ -153,22 +126,23 @@ export default function Home() {
           showsHorizontalScrollIndicator={false}
           style={styles.categoriesScroll}
         >
-          {isLoading ? (
-            <ActivityIndicator
-              size="large"
-              color="#ff3f6c"
-              style={styles.loader}
-            />
-          ) : !categories || categories.length === 0 ? (
-            <Text style={styles.emptyText}>No categories available</Text>
+          {categories.length === 0 ? (
+            <Text style={[styles.emptyText, { color: palette.textSecondary }]}>
+              No categories available
+            </Text>
           ) : (
-            categories.map((category: any) => (
-              <TouchableOpacity key={category._id} style={styles.categoryCard}>
-                <Image
-                  source={{ uri: category.image }}
-                  style={styles.categoryImage}
-                />
-                <Text style={styles.categoryName}>{category.name}</Text>
+            categories.map((category) => (
+              <TouchableOpacity
+                key={category._id}
+                accessibilityRole="button"
+                accessibilityLabel={`Browse ${category.name}`}
+                style={styles.categoryCard}
+                onPress={() => router.push("/(tabs)/categories")}
+              >
+                <Image source={{ uri: category.image }} style={styles.categoryImage} />
+                <Text style={[styles.categoryName, { color: palette.textPrimary }]}>
+                  {category.name}
+                </Text>
               </TouchableOpacity>
             ))
           )}
@@ -177,7 +151,9 @@ export default function Home() {
 
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>DEALS OF THE DAY</Text>
+          <Text style={[styles.sectionTitle, { color: palette.textPrimary }]}>
+            DEALS OF THE DAY
+          </Text>
         </View>
         <ScrollView
           horizontal
@@ -185,10 +161,18 @@ export default function Home() {
           style={styles.dealsScroll}
         >
           {deals.map((deal) => (
-            <TouchableOpacity key={deal.id} style={styles.dealCard}>
+            <TouchableOpacity
+              key={deal.id}
+              accessibilityRole="button"
+              accessibilityLabel={`Deal ${deal.title}`}
+              style={styles.dealCard}
+              onPress={() => router.push("/(tabs)/categories")}
+            >
               <Image source={{ uri: deal.image }} style={styles.dealImage} />
-              <View style={styles.dealOverlay}>
-                <Text style={styles.dealTitle}>{deal.title}</Text>
+              <View style={[styles.dealOverlay, { backgroundColor: palette.overlay }]}>
+                <Text style={[styles.dealTitle, { color: palette.overlayText }]}>
+                  {deal.title}
+                </Text>
               </View>
             </TouchableOpacity>
           ))}
@@ -197,44 +181,52 @@ export default function Home() {
 
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>TRENDING NOW</Text>
+          <Text style={[styles.sectionTitle, { color: palette.textPrimary }]}>
+            TRENDING NOW
+          </Text>
         </View>
-        <View style={styles.productsGrid}>
-          {isLoading ? (
-            <ActivityIndicator
-              size="large"
-              color="#ff3f6c"
-              style={styles.loader}
-            />
-          ) : !product || product.length === 0 ? (
-            <Text style={styles.emptyText}>No Product available</Text>
-          ) : ( 
-            <View style={styles.productsGrid}>
-              {product.map((product: any) => (
-                <TouchableOpacity
-                  key={product._id}
-                  style={styles.productCard}
-                  onPress={() => handleProductPress(product._id)}
-                >
-                  <Image
-                    source={{ uri: product.images[0
-                      
-                    ] }}
-                    style={styles.productImage}
-                  />
-                  <View style={styles.productInfo}>
-                    <Text style={styles.brandName}>{product.brand}</Text>
-                    <Text style={styles.productName}>{product.name}</Text>
-                    <View style={styles.priceRow}>
-                      <Text style={styles.productPrice}>{product.price}</Text>
-                      <Text style={styles.discount}>{product.discount}</Text>
-                    </View>
+        {products.length === 0 ? (
+          <Text style={[styles.emptyText, { color: palette.textSecondary }]}>
+            No products available
+          </Text>
+        ) : (
+          <View style={styles.productsGrid}>
+            {products.map((item) => (
+              <TouchableOpacity
+                key={item._id}
+                accessibilityRole="button"
+                accessibilityLabel={`${item.brand} ${item.name}, ₹${item.price}`}
+                style={[
+                  styles.productCard,
+                  {
+                    backgroundColor: palette.surface,
+                    borderColor: palette.border,
+                    shadowColor: palette.shadow,
+                  },
+                ]}
+                onPress={() => handleProductPress(item._id)}
+              >
+                <Image source={{ uri: item.images?.[0] }} style={styles.productImage} />
+                <View style={styles.productInfo}>
+                  <Text style={[styles.brandName, { color: palette.textSecondary }]}>
+                    {item.brand}
+                  </Text>
+                  <Text style={[styles.productName, { color: palette.textPrimary }]}>
+                    {item.name}
+                  </Text>
+                  <View style={styles.priceRow}>
+                    <Text style={[styles.productPrice, { color: palette.textPrimary }]}>
+                      ₹{item.price}
+                    </Text>
+                    <Text style={[styles.discount, { color: palette.primary }]}>
+                      {item.discount}
+                    </Text>
                   </View>
-                </TouchableOpacity>
-              ))}
-            </View>
-          )}
-        </View>
+                </View>
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
       </View>
     </ScrollView>
   );
@@ -243,7 +235,6 @@ export default function Home() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#fff",
   },
   header: {
     flexDirection: "row",
@@ -251,23 +242,22 @@ const styles = StyleSheet.create({
     alignItems: "center",
     padding: 15,
     paddingTop: 50,
-    backgroundColor: "#fff",
     borderBottomWidth: 1,
-    borderBottomColor: "#f0f0f0",
   },
   emptyText: {
     textAlign: "center",
     marginTop: 20,
     fontSize: 16,
-    color: "#666",
   },
   logo: {
     fontSize: 24,
     fontWeight: "bold",
-    color: "#3e3e3e",
   },
   searchButton: {
-    padding: 8,
+    minWidth: 44,
+    minHeight: 44,
+    justifyContent: "center",
+    alignItems: "center",
   },
   banner: {
     width: "100%",
@@ -286,15 +276,16 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 18,
     fontWeight: "bold",
-    color: "#3e3e3e",
   },
   viewAll: {
     flexDirection: "row",
     alignItems: "center",
+    minHeight: 44,
+    paddingHorizontal: 4,
   },
   viewAllText: {
-    color: "#ff3f6c",
-    marginRight: 5,
+    marginRight: 4,
+    fontWeight: "600",
   },
   categoriesScroll: {
     marginHorizontal: -15,
@@ -302,6 +293,7 @@ const styles = StyleSheet.create({
   categoryCard: {
     width: 100,
     marginHorizontal: 8,
+    minHeight: 44,
   },
   categoryImage: {
     width: 100,
@@ -312,7 +304,6 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginTop: 8,
     fontSize: 14,
-    color: "#3e3e3e",
   },
   dealsScroll: {
     marginHorizontal: -15,
@@ -333,46 +324,38 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    backgroundColor: "rgba(0,0,0,0.4)",
     padding: 15,
   },
   dealTitle: {
-    color: "#fff",
     fontSize: 18,
     fontWeight: "bold",
   },
   productsGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    marginHorizontal: -8,
+    marginHorizontal: -6,
   },
   productCard: {
     width: "48%",
     marginHorizontal: "1%",
     marginBottom: 15,
-    backgroundColor: "#fff",
     borderRadius: 10,
-    shadowColor: "#000",
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
+    borderWidth: 1,
+    shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 3.84,
-    elevation: 5,
+    elevation: 3,
+    overflow: "hidden",
   },
   productImage: {
     width: "100%",
     height: 200,
-    borderTopLeftRadius: 10,
-    borderTopRightRadius: 10,
   },
   productInfo: {
     padding: 10,
   },
   brandName: {
     fontSize: 14,
-    color: "#666",
     marginBottom: 2,
   },
   productName: {
@@ -386,15 +369,10 @@ const styles = StyleSheet.create({
   productPrice: {
     fontSize: 16,
     fontWeight: "bold",
-    color: "#3e3e3e",
     marginRight: 8,
   },
   discount: {
     fontSize: 14,
-    color: "#ff3f6c",
-    fontWeight: "500",
-  },
-  loader: {
-    marginTop: 50,
+    fontWeight: "600",
   },
 });

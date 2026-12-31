@@ -1,0 +1,12 @@
+{
+  "name": "myntra-clone-monorepo",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "lint": "npm --prefix backend run lint && npm --prefix myntra run lint",
+    "typecheck": "npm --prefix myntra run typecheck",
+    "test": "npm --prefix backend test && npm --prefix myntra test -- --watchAll=false",
+    "seed": "node backend/scripts/seed.js",
+    "benchmark:recommendations": "node backend/scripts/benchmark-recommendations.js"
+  }
+}

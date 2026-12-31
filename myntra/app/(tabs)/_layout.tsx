@@ -1,50 +1,62 @@
-import { Tabs } from 'expo-router';
-import React from 'react';
-import { Chrome, Heart, Search, ShoppingBag, User } from 'lucide-react-native';
+import { Tabs } from "expo-router";
+import React from "react";
+import { Chrome, Heart, Search, ShoppingBag, User } from "lucide-react-native";
+import { useTheme } from "@/theme";
+
 export default function TabLayout() {
+  const { palette } = useTheme();
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: '#ff3f6c',
-        tabBarInactiveTintColor: '#3e3e3e',
+        tabBarActiveTintColor: palette.tabActive,
+        tabBarInactiveTintColor: palette.tabInactive,
+        tabBarStyle: {
+          backgroundColor: palette.tabBarBackground,
+          borderTopColor: palette.tabBarBorder,
+        },
         headerShown: false,
-      }}>
+      }}
+    >
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Home',
-          tabBarIcon: ({ color ,size}) => <Chrome size={size} color={color}/>,
+          title: "Home",
+          tabBarAccessibilityLabel: "Home tab",
+          tabBarIcon: ({ color, size }) => <Chrome size={size} color={color} />,
         }}
       />
       <Tabs.Screen
         name="categories"
         options={{
-          title: 'Categories',
-          tabBarIcon: ({ color ,size}) => <Search size={size} color={color}/>,
+          title: "Categories",
+          tabBarAccessibilityLabel: "Categories tab",
+          tabBarIcon: ({ color, size }) => <Search size={size} color={color} />,
         }}
       />
-        <Tabs.Screen
+      <Tabs.Screen
         name="wishlist"
         options={{
-          title: 'Wishlist',
-          tabBarIcon: ({ color ,size}) => <Heart size={size} color={color}/>,
+          title: "Wishlist",
+          tabBarAccessibilityLabel: "Wishlist tab",
+          tabBarIcon: ({ color, size }) => <Heart size={size} color={color} />,
         }}
       />
-        <Tabs.Screen
+      <Tabs.Screen
         name="bag"
         options={{
-          title: 'Bag',
-          tabBarIcon: ({ color ,size}) => <ShoppingBag size={size} color={color}/>,
+          title: "Bag",
+          tabBarAccessibilityLabel: "Shopping bag tab",
+          tabBarIcon: ({ color, size }) => <ShoppingBag size={size} color={color} />,
         }}
       />
-        <Tabs.Screen
+      <Tabs.Screen
         name="profile"
         options={{
-          title: 'Profile',
-          tabBarIcon: ({ color ,size}) => <User size={size} color={color}/>,
+          title: "Profile",
+          tabBarAccessibilityLabel: "Profile tab",
+          tabBarIcon: ({ color, size }) => <User size={size} color={color} />,
         }}
       />
-     
     </Tabs>
   );
 }

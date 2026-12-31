@@ -1,47 +1,84 @@
 import {
-  DarkTheme,
-  DefaultTheme,
-  ThemeProvider,
+  DarkTheme as NavDarkTheme,
+  DefaultTheme as NavLightTheme,
+  ThemeProvider as NavigationThemeProvider,
 } from "@react-navigation/native";
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
-import { useEffect } from "react";
+import React, { useEffect, useMemo } from "react";
 import "react-native-reanimated";
-
-import { useColorScheme } from "@/hooks/useColorScheme";
-import React from "react";
 import { AuthProvider } from "@/context/AuthContext";
+import { AppThemeProvider, useTheme } from "@/theme";
 
-// Prevent the splash screen from auto-hiding before asset loading is complete.
+// Prevent the splash screen from auto-hiding until fonts and persisted theme finish loading.
 SplashScreen.preventAutoHideAsync();
-export default function RootLayout() {
-  const colorScheme = useColorScheme();
-  const [loaded] = useFonts({
+
+function RootNavigator() {
+  const { palette, isDark, isThemeLoaded } = useTheme();
+  const [fontsLoaded] = useFonts({
     SpaceMono: require("../assets/fonts/SpaceMono-Regular.ttf"),
   });
 
-  useEffect(() => {
-    if (loaded) {
-      SplashScreen.hideAsync();
-    }
-  }, [loaded]);
+  const ready = fontsLoaded && isThemeLoaded;
 
-  if (!loaded) {
+  useEffect(() => {
+    if (ready) {
+      SplashScreen.hideAsync().catch(() => {});
+    }
+  }, [ready]);
+
+  const navigationTheme = useMemo(() => {
+    const base = isDark ? NavDarkTheme : NavLightTheme;
+    return {
+      ...base,
+      dark: isDark,
+      colors: {
+        ...base.colors,
+        primary: palette.primary,
+        background: palette.background,
+        card: palette.surface,
+        text: palette.textPrimary,
+        border: palette.border,
+        notification: palette.primary,
+      },
+    };
+  }, [isDark, palette]);
+
+  if (!ready) {
     return null;
   }
 
   return (
-    <ThemeProvider value={colorScheme === "dark" ? DarkTheme : DefaultTheme}>
+    <NavigationThemeProvider value={navigationTheme}>
       <AuthProvider>
-        <Stack screenOptions={{ headerShown: false }}>
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            contentStyle: { backgroundColor: palette.background },
+            headerStyle: { backgroundColor: palette.surface },
+            headerTintColor: palette.textPrimary,
+          }}
+        >
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="(auth)" />
-          {/* <Stack.Screen name="(auth)" /> */}
+          <Stack.Screen name="product/[id]" />
+          <Stack.Screen name="checkout" />
+          <Stack.Screen name="orders" />
+          <Stack.Screen name="payments" />
+          <Stack.Screen name="settings" />
         </Stack>
-        <StatusBar style="auto" />
+        <StatusBar style={palette.statusBarStyle} />
       </AuthProvider>
-    </ThemeProvider>
+    </NavigationThemeProvider>
+  );
+}
+
+export default function RootLayout() {
+  return (
+    <AppThemeProvider>
+      <RootNavigator />
+    </AppThemeProvider>
   );
 }

@@ -1,98 +1,179 @@
-import {
-  View,
-  Text,
-  ScrollView,
-  TouchableOpacity,
-  StyleSheet,
-} from "react-native";
+import React from "react";
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useRouter } from "expo-router";
 import {
-  User,
-  Package,
-  Heart,
-  CreditCard,
-  MapPin,
-  Settings,
-  LogOut,
   ChevronRight,
+  CreditCard,
+  Heart,
+  LogOut,
+  Package,
+  Palette,
+  Settings,
+  User,
 } from "lucide-react-native";
-import React from "react";
 import { useAuth } from "@/context/AuthContext";
+import { useTheme } from "@/theme";
 
 const menuItems = [
   { icon: Package, label: "Orders", route: "/orders" },
   { icon: Heart, label: "Wishlist", route: "/wishlist" },
-  { icon: CreditCard, label: "Payment Methods", route: "/payments" },
-  { icon: MapPin, label: "Addresses", route: "/addresses" },
-  { icon: Settings, label: "Settings", route: "/settings" },
+  { icon: CreditCard, label: "My Transactions", route: "/payments" },
+  { icon: Settings, label: "Appearance & Settings", route: "/settings" },
 ];
 
 export default function Profile() {
   const router = useRouter();
   const { user, logout } = useAuth();
-  const handleLogout = () => {
-    logout()
+  const { palette, tokens, preference, availableThemes, setThemePreference } = useTheme();
+
+  const handleLogout = async () => {
+    await logout();
     router.replace("/");
   };
 
+  const themeChips = [
+    { id: "system", label: "System" },
+    ...availableThemes.map((t) => ({ id: t.id, label: t.label })),
+  ];
+
+  const renderThemeSwitcher = () => (
+    <View
+      style={[
+        styles.themeSection,
+        {
+          backgroundColor: palette.surface,
+          borderColor: palette.border,
+          borderRadius: tokens.radius.md,
+        },
+      ]}
+    >
+      <View style={styles.themeHeaderRow}>
+        <Palette size={20} color={palette.primary} />
+        <Text style={[styles.themeTitle, { color: palette.textPrimary }]}>Theme</Text>
+      </View>
+      <View style={styles.themeChipsRow}>
+        {themeChips.map((chip) => {
+          const active = preference === chip.id;
+          return (
+            <TouchableOpacity
+              key={chip.id}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: active }}
+              accessibilityLabel={`Switch theme to ${chip.label}`}
+              onPress={() => setThemePreference(chip.id)}
+              style={[
+                styles.themeChip,
+                {
+                  backgroundColor: active ? palette.primary : palette.surfaceSecondary,
+                  borderColor: active ? palette.primary : palette.border,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.themeChipText,
+                  { color: active ? palette.textOnPrimary : palette.textPrimary },
+                ]}
+              >
+                {chip.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+    </View>
+  );
+
   if (!user) {
     return (
-      <View style={styles.container}>
-        <View style={styles.header}>
-          <Text style={styles.headerTitle}>Profile</Text>
+      <View style={[styles.container, { backgroundColor: palette.background }]}>
+        <View
+          style={[
+            styles.header,
+            { backgroundColor: palette.surface, borderBottomColor: palette.border },
+          ]}
+        >
+          <Text style={[styles.headerTitle, { color: palette.textPrimary }]}>Profile</Text>
         </View>
-        <View style={styles.emptyState}>
-          <User size={64} color="#ff3f6c" />
-          <Text style={styles.emptyTitle}>
-            Please login to view your profile
-          </Text>
-          <TouchableOpacity
-            style={styles.loginButton}
-            onPress={() => router.push("/login")}
-          >
-            <Text style={styles.loginButtonText}>LOGIN</Text>
-          </TouchableOpacity>
-        </View>
+        <ScrollView contentContainerStyle={styles.guestContent}>
+          <View style={styles.emptyState}>
+            <User size={64} color={palette.primary} />
+            <Text style={[styles.emptyTitle, { color: palette.textPrimary }]}>
+              Please login to view your profile
+            </Text>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Login to your account"
+              style={[styles.loginButton, { backgroundColor: palette.primary }]}
+              onPress={() => router.push("/login")}
+            >
+              <Text style={[styles.loginButtonText, { color: palette.textOnPrimary }]}>LOGIN</Text>
+            </TouchableOpacity>
+          </View>
+          {renderThemeSwitcher()}
+        </ScrollView>
       </View>
     );
   }
 
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Profile</Text>
+    <View style={[styles.container, { backgroundColor: palette.background }]}>
+      <View
+        style={[
+          styles.header,
+          { backgroundColor: palette.surface, borderBottomColor: palette.border },
+        ]}
+      >
+        <Text style={[styles.headerTitle, { color: palette.textPrimary }]}>Profile</Text>
       </View>
 
       <ScrollView style={styles.content}>
-        <View style={styles.userInfo}>
-          <View style={styles.avatar}>
-            <User size={40} color="#fff" />
+        <View style={[styles.userInfo, { backgroundColor: palette.surface }]}>
+          <View style={[styles.avatar, { backgroundColor: palette.primary }]}>
+            <User size={40} color={palette.textOnPrimary} />
           </View>
           <View style={styles.userDetails}>
-            <Text style={styles.userName}>{user.name}</Text>
-            <Text style={styles.userEmail}>{user.email}</Text>
+            <Text style={[styles.userName, { color: palette.textPrimary }]}>{user.name}</Text>
+            <Text style={[styles.userEmail, { color: palette.textSecondary }]}>{user.email}</Text>
           </View>
         </View>
 
         <View style={styles.menuSection}>
-          {menuItems.map((item, index) => (
+          {menuItems.map((item) => (
             <TouchableOpacity
-              key={index}
-              style={styles.menuItem}
+              key={item.route}
+              accessibilityRole="button"
+              accessibilityLabel={`Open ${item.label}`}
+              style={[
+                styles.menuItem,
+                { backgroundColor: palette.surface, borderBottomColor: palette.border },
+              ]}
               onPress={() => router.push(item.route as any)}
             >
               <View style={styles.menuItemLeft}>
-                <item.icon size={24} color="#3e3e3e" />
-                <Text style={styles.menuItemLabel}>{item.label}</Text>
+                <item.icon size={24} color={palette.textPrimary} />
+                <Text style={[styles.menuItemLabel, { color: palette.textPrimary }]}>
+                  {item.label}
+                </Text>
               </View>
-              <ChevronRight size={24} color="#3e3e3e" />
+              <ChevronRight size={24} color={palette.textSecondary} />
             </TouchableOpacity>
           ))}
         </View>
 
-        <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
-          <LogOut size={24} color="#ff3f6c" />
-          <Text style={styles.logoutText}>Logout</Text>
+        <View style={styles.themeWrap}>{renderThemeSwitcher()}</View>
+
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Logout"
+          style={[
+            styles.logoutButton,
+            { backgroundColor: palette.surface, borderColor: palette.danger },
+          ]}
+          onPress={handleLogout}
+        >
+          <LogOut size={24} color={palette.danger} />
+          <Text style={[styles.logoutText, { color: palette.danger }]}>Logout</Text>
         </TouchableOpacity>
       </ScrollView>
     </View>
@@ -102,22 +183,23 @@ export default function Profile() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#fff",
   },
   header: {
     padding: 15,
     paddingTop: 50,
-    backgroundColor: "#fff",
     borderBottomWidth: 1,
-    borderBottomColor: "#f0f0f0",
   },
   headerTitle: {
     fontSize: 24,
     fontWeight: "bold",
-    color: "#3e3e3e",
   },
   content: {
     flex: 1,
+  },
+  guestContent: {
+    flexGrow: 1,
+    padding: 15,
+    justifyContent: "space-between",
   },
   emptyState: {
     flex: 1,
@@ -127,18 +209,18 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     fontSize: 18,
-    color: "#3e3e3e",
     marginTop: 20,
     marginBottom: 20,
+    textAlign: "center",
   },
   loginButton: {
-    backgroundColor: "#ff3f6c",
     paddingHorizontal: 40,
-    paddingVertical: 15,
+    paddingVertical: 14,
     borderRadius: 10,
+    minHeight: 48,
+    justifyContent: "center",
   },
   loginButtonText: {
-    color: "#fff",
     fontSize: 16,
     fontWeight: "bold",
   },
@@ -146,40 +228,37 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     padding: 20,
-    backgroundColor: "#fff",
   },
   avatar: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: "#ff3f6c",
+    width: 72,
+    height: 72,
+    borderRadius: 36,
     justifyContent: "center",
     alignItems: "center",
   },
   userDetails: {
     marginLeft: 15,
+    flex: 1,
   },
   userName: {
     fontSize: 20,
     fontWeight: "bold",
-    color: "#3e3e3e",
-    marginBottom: 5,
+    marginBottom: 4,
   },
   userEmail: {
     fontSize: 14,
-    color: "#666",
   },
   menuSection: {
-    marginTop: 20,
+    marginTop: 12,
   },
   menuItem: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    padding: 15,
-    backgroundColor: "#fff",
+    paddingHorizontal: 15,
+    paddingVertical: 14,
+    minHeight: 52,
     borderBottomWidth: 1,
-    borderBottomColor: "#f0f0f0",
   },
   menuItemLeft: {
     flexDirection: "row",
@@ -187,25 +266,59 @@ const styles = StyleSheet.create({
   },
   menuItemLabel: {
     fontSize: 16,
-    color: "#3e3e3e",
     marginLeft: 15,
+  },
+  themeWrap: {
+    padding: 15,
+  },
+  themeSection: {
+    padding: 15,
+    borderWidth: 1,
+  },
+  themeHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 12,
+  },
+  themeTitle: {
+    fontSize: 16,
+    fontWeight: "700",
+    marginLeft: 8,
+  },
+  themeChipsRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  themeChip: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 20,
+    borderWidth: 1,
+    minHeight: 44,
+    minWidth: 44,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  themeChipText: {
+    fontSize: 14,
+    fontWeight: "600",
   },
   logoutButton: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    padding: 15,
-    marginTop: 20,
+    padding: 14,
+    marginTop: 8,
+    marginBottom: 24,
     marginHorizontal: 15,
     borderRadius: 10,
-    backgroundColor: "#fff",
     borderWidth: 1,
-    borderColor: "#ff3f6c",
+    minHeight: 48,
   },
   logoutText: {
     marginLeft: 10,
     fontSize: 16,
-    color: "#ff3f6c",
     fontWeight: "bold",
   },
 });
