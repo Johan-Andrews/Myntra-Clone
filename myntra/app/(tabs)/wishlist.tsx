@@ -1,149 +1,193 @@
-import { useAuth } from "@/context/AuthContext";
-import axios from "axios";
-import { useRouter } from "expo-router";
-import { Heart, Trash2 } from "lucide-react-native";
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
-  View,
+  Image,
+  ScrollView,
+  StyleSheet,
   Text,
   TouchableOpacity,
-  StyleSheet,
-  ScrollView,
-  Image,
-  ActivityIndicator,
+  View,
 } from "react-native";
+import { useFocusEffect, useRouter } from "expo-router";
+import { Heart, Trash2 } from "lucide-react-native";
+import { useAuth } from "@/context/AuthContext";
+import { api, extractApiError } from "@/services/api";
+import { useTheme } from "@/theme";
+import { OfflineBanner, StateView } from "@/components/StateView";
+import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 
-// const wishlistItems = [
-//   {
-//     id: 1,
-//     name: "Premium Cotton T-Shirt",
-//     brand: "H&M",
-//     price: "₹799",
-//     discount: "40% OFF",
-//     image:
-//       "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=500&auto=format&fit=crop",
-//   },
-//   {
-//     id: 2,
-//     name: "Slim Fit Denim Jacket",
-//     brand: "Levis",
-//     price: "₹2999",
-//     discount: "30% OFF",
-//     image:
-//       "https://images.unsplash.com/photo-1523205771623-e0faa4d2813d?w=500&auto=format&fit=crop",
-//   },
-// ];
 export default function Wishlist() {
   const router = useRouter();
   const { user } = useAuth();
-  const [wishlist, setwishlist] = useState<any>(null);
+  const { palette } = useTheme();
+  const { isOffline } = useNetworkStatus();
+  const [wishlist, setWishlist] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(false);
-  useEffect(() => {
-    fetchproduct();
+  const [errorMessage, setErrorMessage] = useState("");
+
+  const fetchWishlist = useCallback(async () => {
+    if (!user) return;
+    try {
+      setIsLoading(true);
+      setErrorMessage("");
+      const res = await api.get("/wishlist");
+      setWishlist(Array.isArray(res.data) ? res.data : []);
+    } catch (error) {
+      setErrorMessage(extractApiError(error).message);
+    } finally {
+      setIsLoading(false);
+    }
   }, [user]);
-  const fetchproduct = async () => {
-    if (user) {
-      try {
-        setIsLoading(true);
-        const bag = await axios.get(
-          `https://myntra-clone-xj36.onrender.com/wishlist/${user._id}`
-        );
-        setwishlist(bag.data);
-      } catch (error) {
-        console.log(error);
-        setIsLoading(false);
-      } finally {
-        setIsLoading(false);
-      }
+
+  useEffect(() => {
+    fetchWishlist();
+  }, [fetchWishlist]);
+
+  useFocusEffect(
+    useCallback(() => {
+      fetchWishlist();
+    }, [fetchWishlist])
+  );
+
+  const handleDelete = async (itemId: string) => {
+    try {
+      await api.delete(`/wishlist/${itemId}`);
+      setWishlist((prev) => prev.filter((item) => item._id !== itemId));
+    } catch (error) {
+      setErrorMessage(extractApiError(error).message);
     }
   };
-  const handledelete=async(itemid:any)=>{
-    try {
-      await axios.delete(`https://myntra-clone-xj36.onrender.com/wishlist/${itemid}`)
-      fetchproduct();
-    } catch (error) {
-      console.log(error)
-    }
-   
-  }
+
   if (!user) {
     return (
-      <View style={styles.container}>
-        <View style={styles.header}>
-          <Text style={styles.headerTitle}>Wishlist</Text>
+      <View style={[styles.container, { backgroundColor: palette.background }]}>
+        <View
+          style={[
+            styles.header,
+            { backgroundColor: palette.surface, borderBottomColor: palette.border },
+          ]}
+        >
+          <Text style={[styles.headerTitle, { color: palette.textPrimary }]}>Wishlist</Text>
         </View>
         <View style={styles.emptyState}>
-          <Heart size={64} color="#ff3f6c" />
-          <Text style={styles.emptyTitle}>
+          <Heart size={64} color={palette.primary} />
+          <Text style={[styles.emptyTitle, { color: palette.textPrimary }]}>
             Please login to view your wishlist
           </Text>
           <TouchableOpacity
-            style={styles.loginButton}
+            accessibilityRole="button"
+            accessibilityLabel="Login to view wishlist"
+            style={[styles.loginButton, { backgroundColor: palette.primary }]}
             onPress={() => router.push("/login")}
           >
-            <Text style={styles.loginButtonText}>LOGIN</Text>
+            <Text style={[styles.loginButtonText, { color: palette.textOnPrimary }]}>LOGIN</Text>
           </TouchableOpacity>
         </View>
       </View>
     );
   }
-  if (isLoading) {
+
+  if (isLoading && wishlist.length === 0) {
+    return <StateView mode="loading" message="Loading your wishlist..." />;
+  }
+
+  if (errorMessage && wishlist.length === 0) {
     return (
-      <View style={styles.loaderContainer}>
-        <ActivityIndicator size="large" color="#ff3f6c" />
-      </View>
+      <StateView
+        mode={isOffline ? "offline" : "error"}
+        title={isOffline ? "You are offline" : "Unable to load wishlist"}
+        message={errorMessage}
+        actionLabel="Retry"
+        onAction={fetchWishlist}
+      />
     );
   }
+
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Wishlist</Text>
+    <View style={[styles.container, { backgroundColor: palette.background }]}>
+      {isOffline ? <OfflineBanner /> : null}
+      <View
+        style={[
+          styles.header,
+          { backgroundColor: palette.surface, borderBottomColor: palette.border },
+        ]}
+      >
+        <Text style={[styles.headerTitle, { color: palette.textPrimary }]}>Wishlist</Text>
       </View>
 
-      <ScrollView style={styles.content}>
-        {wishlist?.map((item:any) => (
-          <View key={item._id} style={styles.wishlistItem}>
-            <Image  source={{ uri: item.productId.images[0] }} style={styles.itemImage} />
-            <View style={styles.itemInfo}>
-              <Text style={styles.brandName}>{item.productId.brand}</Text>
-              <Text style={styles.itemName}>{item.productId.name}</Text>
-              <View style={styles.priceContainer}>
-                <Text style={styles.price}>{item.productId.price}</Text>
-                <Text style={styles.discount}>{item.productId.discount}</Text>
+      {wishlist.length === 0 ? (
+        <StateView
+          mode="empty"
+          title="Your wishlist is empty"
+          message="Tap the heart icon on any product to save it here."
+          actionLabel="Explore Catalog"
+          onAction={() => router.push("/(tabs)")}
+          icon={<Heart size={48} color={palette.primary} />}
+        />
+      ) : (
+        <ScrollView style={styles.content}>
+          {wishlist.map((item) => (
+            <TouchableOpacity
+              key={item._id}
+              accessibilityRole="button"
+              accessibilityLabel={`View ${item.productId?.brand} ${item.productId?.name}`}
+              style={[
+                styles.wishlistItem,
+                {
+                  backgroundColor: palette.surface,
+                  borderColor: palette.border,
+                  shadowColor: palette.shadow,
+                },
+              ]}
+              onPress={() => router.push(`/product/${item.productId?._id}`)}
+            >
+              <Image
+                source={{ uri: item.productId?.images?.[0] }}
+                style={styles.itemImage}
+              />
+              <View style={styles.itemInfo}>
+                <Text style={[styles.brandName, { color: palette.textSecondary }]}>
+                  {item.productId?.brand}
+                </Text>
+                <Text style={[styles.itemName, { color: palette.textPrimary }]}>
+                  {item.productId?.name}
+                </Text>
+                <View style={styles.priceContainer}>
+                  <Text style={[styles.price, { color: palette.textPrimary }]}>
+                    ₹{item.productId?.price}
+                  </Text>
+                  <Text style={[styles.discount, { color: palette.primary }]}>
+                    {item.productId?.discount}
+                  </Text>
+                </View>
               </View>
-            </View>
-            <TouchableOpacity style={styles.removeButton} onPress={()=>handledelete(item._id)}>
-              <Trash2 size={24} color="#ff3f6c" />
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={`Remove ${item.productId?.name} from wishlist`}
+                style={styles.removeButton}
+                onPress={() => handleDelete(item._id)}
+              >
+                <Trash2 size={24} color={palette.danger} />
+              </TouchableOpacity>
             </TouchableOpacity>
-          </View>
-        ))}
-      </ScrollView>
+          ))}
+        </ScrollView>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  loaderContainer: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: "#fff",
-  },
   container: {
     flex: 1,
-    backgroundColor: "#fff",
   },
   header: {
     padding: 15,
     paddingTop: 50,
-    backgroundColor: "#fff",
     borderBottomWidth: 1,
-    borderBottomColor: "#f0f0f0",
   },
   headerTitle: {
     fontSize: 24,
     fontWeight: "bold",
-    color: "#3e3e3e",
   },
   content: {
     flex: 1,
@@ -157,34 +201,30 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     fontSize: 18,
-    color: "#3e3e3e",
     marginTop: 20,
     marginBottom: 20,
+    textAlign: "center",
   },
   loginButton: {
-    backgroundColor: "#ff3f6c",
     paddingHorizontal: 40,
-    paddingVertical: 15,
+    paddingVertical: 14,
+    minHeight: 48,
+    justifyContent: "center",
     borderRadius: 10,
   },
   loginButtonText: {
-    color: "#fff",
     fontSize: 16,
     fontWeight: "bold",
   },
   wishlistItem: {
     flexDirection: "row",
-    backgroundColor: "#fff",
     borderRadius: 10,
+    borderWidth: 1,
     marginBottom: 15,
-    shadowColor: "#000",
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
+    shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 3.84,
-    elevation: 5,
+    elevation: 3,
     overflow: "hidden",
   },
   itemImage: {
@@ -197,12 +237,10 @@ const styles = StyleSheet.create({
   },
   brandName: {
     fontSize: 14,
-    color: "#666",
     marginBottom: 5,
   },
   itemName: {
     fontSize: 16,
-    color: "#3e3e3e",
     marginBottom: 10,
   },
   priceContainer: {
@@ -212,15 +250,17 @@ const styles = StyleSheet.create({
   price: {
     fontSize: 16,
     fontWeight: "bold",
-    color: "#3e3e3e",
     marginRight: 10,
   },
   discount: {
     fontSize: 14,
-    color: "#ff3f6c",
+    fontWeight: "600",
   },
   removeButton: {
-    padding: 15,
+    minWidth: 48,
+    minHeight: 48,
+    padding: 12,
     justifyContent: "center",
+    alignItems: "center",
   },
 });

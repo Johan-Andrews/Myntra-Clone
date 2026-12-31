@@ -1,292 +1,282 @@
-import { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
-  View,
-  Text,
-  ScrollView,
   Image,
-  TouchableOpacity,
+  ScrollView,
   StyleSheet,
-  ActivityIndicator,
+  Text,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import { useRouter } from "expo-router";
 import {
-  Package,
+  ArrowLeft,
   ChevronRight,
-  MapPin,
-  Truck,
-  Clock,
-  Calendar,
   CreditCard,
+  MapPin,
+  Package,
+  Truck,
 } from "lucide-react-native";
-import React from "react";
-import axios from "axios";
 import { useAuth } from "@/context/AuthContext";
-
-const orders = [
-  {
-    id: "ORD123456",
-    date: "15 Mar 2024",
-    status: "Delivered",
-    items: [
-      {
-        id: 1,
-        name: "White Cotton T-Shirt",
-        brand: "H&M",
-        size: "L",
-        price: 799,
-        image:
-          "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=500&auto=format&fit=crop",
-      },
-      {
-        id: 2,
-        name: "Blue Denim Jacket",
-        brand: "Levis",
-        size: "M",
-        price: 2999,
-        image:
-          "https://images.unsplash.com/photo-1523205771623-e0faa4d2813d?w=500&auto=format&fit=crop",
-      },
-    ],
-    total: 4087,
-    shippingAddress: "123 Main Street, Apt 4B, New York, NY 10001",
-    paymentMethod: "Credit Card ending in 4242",
-    tracking: {
-      number: "TRK789012345",
-      carrier: "FedEx",
-      estimatedDelivery: "15 Mar 2024",
-      currentLocation: "New York City Hub",
-      status: "Delivered",
-      timeline: [
-        {
-          status: "Delivered",
-          location: "New York, NY",
-          timestamp: "15 Mar 2024, 14:30",
-        },
-        {
-          status: "Out for Delivery",
-          location: "New York City Hub",
-          timestamp: "15 Mar 2024, 09:15",
-        },
-        {
-          status: "Arrived at Delivery Facility",
-          location: "New York Distribution Center",
-          timestamp: "14 Mar 2024, 23:45",
-        },
-        {
-          status: "Order Shipped",
-          location: "New Jersey Warehouse",
-          timestamp: "13 Mar 2024, 16:20",
-        },
-        {
-          status: "Order Confirmed",
-          location: "Online",
-          timestamp: "12 Mar 2024, 10:00",
-        },
-      ],
-    },
-  },
-  {
-    id: "ORD123457",
-    date: "10 Mar 2024",
-    status: "Delivered",
-    items: [
-      {
-        id: 3,
-        name: "Summer Dress",
-        brand: "ONLY",
-        size: "S",
-        price: 1299,
-        image:
-          "https://images.unsplash.com/photo-1515372039744-b8f02a3ae446?w=500&auto=format&fit=crop",
-      },
-    ],
-    total: 1398,
-    shippingAddress: "123 Main Street, Apt 4B, New York, NY 10001",
-    paymentMethod: "Credit Card ending in 4242",
-    tracking: {
-      number: "TRK789012346",
-      carrier: "UPS",
-      estimatedDelivery: "10 Mar 2024",
-      currentLocation: "Delivered",
-      status: "Delivered",
-      timeline: [
-        {
-          status: "Delivered",
-          location: "New York, NY",
-          timestamp: "10 Mar 2024, 15:45",
-        },
-        {
-          status: "Order Shipped",
-          location: "New Jersey Warehouse",
-          timestamp: "08 Mar 2024, 11:30",
-        },
-        {
-          status: "Order Confirmed",
-          location: "Online",
-          timestamp: "07 Mar 2024, 09:15",
-        },
-      ],
-    },
-  },
-];
+import { api, extractApiError } from "@/services/api";
+import { useTheme } from "@/theme";
+import { OfflineBanner, StateView } from "@/components/StateView";
+import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 
 export default function Orders() {
   const router = useRouter();
+  const { user } = useAuth();
+  const { palette } = useTheme();
+  const { isOffline } = useNetworkStatus();
   const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const { user } = useAuth();
-  const [orders, setorder] = useState<any>(null);
-  useEffect(() => {
-    // Simulate loading time
-    const fetchorder = async () => {
-      if (user) {
-        try {
-          setIsLoading(true);
-          const product = await axios.get(
-            `https://myntra-clone-xj36.onrender.com/order/user/${user._id}`
-          );
-          setorder(product.data);
-        } catch (error) {
-          console.log(error);
-          setIsLoading(false);
-        } finally {
-          setIsLoading(false);
-        }
-      }
-    };
-    fetchorder();
-  }, []);
-   if (isLoading) {
-      return (
-        <View style={styles.loaderContainer}>
-          <ActivityIndicator size="large" color="#ff3f6c" />
-        </View>
-      );
+  const [errorMessage, setErrorMessage] = useState("");
+  const [orders, setOrders] = useState<any[]>([]);
+
+  const fetchOrders = useCallback(async () => {
+    if (!user) {
+      setIsLoading(false);
+      return;
     }
+    try {
+      setIsLoading(true);
+      setErrorMessage("");
+      const res = await api.get("/order/user");
+      setOrders(Array.isArray(res.data) ? res.data : []);
+    } catch (error) {
+      setErrorMessage(extractApiError(error).message);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    fetchOrders();
+  }, [fetchOrders]);
+
   const toggleOrderDetails = (orderId: string) => {
-    setExpandedOrder(expandedOrder === orderId ? null : orderId);
+    setExpandedOrder((prev) => (prev === orderId ? null : orderId));
   };
-  if (!orders) {
+
+  if (!user) {
     return (
-      <View style={styles.container}>
-        <Text>Order not found</Text>
-      </View>
+      <StateView
+        mode="empty"
+        title="Please login to view orders"
+        message="Sign in to track your orders and delivery status."
+        actionLabel="Login"
+        onAction={() => router.push("/login")}
+      />
     );
   }
+
+  if (isLoading && orders.length === 0) {
+    return <StateView mode="loading" message="Loading your orders..." />;
+  }
+
+  if (errorMessage && orders.length === 0) {
+    return (
+      <StateView
+        mode={isOffline ? "offline" : "error"}
+        title={isOffline ? "You are offline" : "Unable to load orders"}
+        message={errorMessage}
+        actionLabel="Retry"
+        onAction={fetchOrders}
+      />
+    );
+  }
+
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>My Orders</Text>
+    <View style={[styles.container, { backgroundColor: palette.background }]}>
+      {isOffline ? <OfflineBanner /> : null}
+      <View
+        style={[
+          styles.header,
+          { backgroundColor: palette.surface, borderBottomColor: palette.border },
+        ]}
+      >
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+          onPress={() => router.back()}
+          style={styles.backBtn}
+        >
+          <ArrowLeft size={22} color={palette.textPrimary} />
+        </TouchableOpacity>
+        <Text style={[styles.headerTitle, { color: palette.textPrimary }]}>My Orders</Text>
       </View>
 
-      <ScrollView style={styles.content}>
-        {orders.map((order:any) => (
-          <View key={order._id} style={styles.orderCard}>
-            <TouchableOpacity
-              style={styles.orderHeader}
-              onPress={() => toggleOrderDetails(order._id)}
+      {orders.length === 0 ? (
+        <StateView
+          mode="empty"
+          title="No orders yet"
+          message="Your placed orders will appear here."
+          actionLabel="Start Shopping"
+          onAction={() => router.push("/(tabs)")}
+          icon={<Package size={48} color={palette.primary} />}
+        />
+      ) : (
+        <ScrollView style={styles.content}>
+          {orders.map((order) => (
+            <View
+              key={order._id}
+              style={[
+                styles.orderCard,
+                {
+                  backgroundColor: palette.surface,
+                  borderColor: palette.border,
+                  shadowColor: palette.shadow,
+                },
+              ]}
             >
-              <View>
-                <Text style={styles.orderId}>Order #{order._id}</Text>
-                <Text style={styles.orderDate}>{order.date}</Text>
-              </View>
-              <View style={styles.statusContainer}>
-                <Package size={16} color="#00b852" />
-                <Text style={styles.orderStatus}>{order.status}</Text>
-              </View>
-            </TouchableOpacity>
-
-            <View style={styles.itemsContainer}>
-              {order.items.map((item:any) => (
-                <View key={item._id} style={styles.orderItem}>
-                  <Image
-                    source={{ uri: item.productId.images }}
-                    style={styles.itemImage}
-                  />
-                  <View style={styles.itemInfo}>
-                    <Text style={styles.brandName}>{item.productId.brand}</Text>
-                    <Text style={styles.itemName}>{item.productId.name}</Text>
-                    <Text style={styles.itemPrice}>₹{item.productId.price}</Text>
-                  </View>
-                </View>
-              ))}
-            </View>
-
-            {expandedOrder === order._id && (
-              <View style={styles.orderDetails}>
-                <View style={styles.detailSection}>
-                  <View style={styles.detailHeader}>
-                    <MapPin size={20} color="#3e3e3e" />
-                    <Text style={styles.detailTitle}>Shipping Address</Text>
-                  </View>
-                  <Text style={styles.detailText}>{order.shippingAddress}</Text>
-                </View>
-
-                <View style={styles.detailSection}>
-                  <View style={styles.detailHeader}>
-                    <CreditCard size={20} color="#3e3e3e" />
-                    <Text style={styles.detailTitle}>Payment Method</Text>
-                  </View>
-                  <Text style={styles.detailText}>{order.paymentMethod}</Text>
-                </View>
-
-                <View style={styles.detailSection}>
-                  <View style={styles.detailHeader}>
-                    <Truck size={20} color="#3e3e3e" />
-                    <Text style={styles.detailTitle}>Tracking Information</Text>
-                  </View>
-                  <View style={styles.trackingInfo}>
-                    <Text style={styles.trackingNumber}>
-                      Tracking Number: {order.tracking.number}
-                    </Text>
-                    <Text style={styles.trackingCarrier}>
-                      Carrier: {order.tracking.carrier}
-                    </Text>
-                  </View>
-
-                  <View style={styles.timeline}>
-                    {order.tracking.timeline.map((event:any, index:any) => (
-                      <View key={index} style={styles.timelineEvent}>
-                        <View style={styles.timelinePoint} />
-                        <View style={styles.timelineContent}>
-                          <Text style={styles.timelineStatus}>
-                            {event.status}
-                          </Text>
-                          <Text style={styles.timelineLocation}>
-                            {event.location}
-                          </Text>
-                          <Text style={styles.timelineTimestamp}>
-                            {event.timestamp}
-                          </Text>
-                        </View>
-                        {index !== order.tracking.timeline.length - 1 && (
-                          <View style={styles.timelineLine} />
-                        )}
-                      </View>
-                    ))}
-                  </View>
-                </View>
-              </View>
-            )}
-
-            <View style={styles.orderFooter}>
-              <View style={styles.totalContainer}>
-                <Text style={styles.totalLabel}>Order Total</Text>
-                <Text style={styles.totalAmount}>₹{order.total}</Text>
-              </View>
               <TouchableOpacity
-                style={styles.detailsButton}
+                accessibilityRole="button"
+                accessibilityLabel={`Toggle details for order ${order._id}`}
+                style={[styles.orderHeader, { borderBottomColor: palette.border }]}
                 onPress={() => toggleOrderDetails(order._id)}
               >
-                <Text style={styles.detailsButtonText}>
-                  {expandedOrder === order._id ? "Hide Details" : "View Details"}
-                </Text>
-                <ChevronRight size={20} color="#ff3f6c" />
+                <View>
+                  <Text style={[styles.orderId, { color: palette.textPrimary }]}>
+                    Order #{String(order._id).slice(-8).toUpperCase()}
+                  </Text>
+                  <Text style={[styles.orderDate, { color: palette.textSecondary }]}>
+                    {order.date ? new Date(order.date).toLocaleDateString() : ""}
+                  </Text>
+                </View>
+                <View style={[styles.statusContainer, { backgroundColor: palette.successBg }]}>
+                  <Package size={16} color={palette.success} />
+                  <Text style={[styles.orderStatus, { color: palette.success }]}>
+                    {order.status}
+                  </Text>
+                </View>
               </TouchableOpacity>
+
+              <View style={styles.itemsContainer}>
+                {(order.items || []).map((item: any, idx: number) => (
+                  <View key={item._id || idx} style={styles.orderItem}>
+                    <Image
+                      source={{ uri: item.productId?.images?.[0] }}
+                      style={styles.itemImage}
+                    />
+                    <View style={styles.itemInfo}>
+                      <Text style={[styles.brandName, { color: palette.textSecondary }]}>
+                        {item.productId?.brand || "Brand"}
+                      </Text>
+                      <Text style={[styles.itemName, { color: palette.textPrimary }]}>
+                        {item.productId?.name || "Product"}
+                      </Text>
+                      <Text style={[styles.itemSize, { color: palette.textSecondary }]}>
+                        Size: {item.size} · Qty: {item.quantity}
+                      </Text>
+                      <Text style={[styles.itemPrice, { color: palette.textPrimary }]}>
+                        ₹{item.price ?? item.productId?.price ?? 0}
+                      </Text>
+                    </View>
+                  </View>
+                ))}
+              </View>
+
+              {expandedOrder === order._id ? (
+                <View style={[styles.orderDetails, { borderTopColor: palette.border }]}>
+                  <View style={styles.detailSection}>
+                    <View style={styles.detailHeader}>
+                      <MapPin size={20} color={palette.textPrimary} />
+                      <Text style={[styles.detailTitle, { color: palette.textPrimary }]}>
+                        Shipping Address
+                      </Text>
+                    </View>
+                    <Text style={[styles.detailText, { color: palette.textSecondary }]}>
+                      {order.shippingAddress}
+                    </Text>
+                  </View>
+
+                  <View style={styles.detailSection}>
+                    <View style={styles.detailHeader}>
+                      <CreditCard size={20} color={palette.textPrimary} />
+                      <Text style={[styles.detailTitle, { color: palette.textPrimary }]}>
+                        Payment Method
+                      </Text>
+                    </View>
+                    <Text style={[styles.detailText, { color: palette.textSecondary }]}>
+                      {order.paymentMethod}
+                    </Text>
+                  </View>
+
+                  {order.tracking ? (
+                    <View style={styles.detailSection}>
+                      <View style={styles.detailHeader}>
+                        <Truck size={20} color={palette.textPrimary} />
+                        <Text style={[styles.detailTitle, { color: palette.textPrimary }]}>
+                          Tracking Information
+                        </Text>
+                      </View>
+                      <View style={styles.trackingInfo}>
+                        <Text style={[styles.trackingNumber, { color: palette.textSecondary }]}>
+                          Tracking Number: {order.tracking.number}
+                        </Text>
+                        <Text style={[styles.trackingCarrier, { color: palette.textSecondary }]}>
+                          Carrier: {order.tracking.carrier}
+                        </Text>
+                      </View>
+
+                      <View style={styles.timeline}>
+                        {(order.tracking.timeline || []).map((event: any, index: number) => (
+                          <View key={index} style={styles.timelineEvent}>
+                            <View
+                              style={[styles.timelinePoint, { backgroundColor: palette.primary }]}
+                            />
+                            <View style={styles.timelineContent}>
+                              <Text style={[styles.timelineStatus, { color: palette.textPrimary }]}>
+                                {event.status}
+                              </Text>
+                              <Text
+                                style={[styles.timelineLocation, { color: palette.textSecondary }]}
+                              >
+                                {event.location}
+                              </Text>
+                              <Text style={[styles.timelineTimestamp, { color: palette.textMuted }]}>
+                                {event.timestamp}
+                              </Text>
+                            </View>
+                            {index !== (order.tracking.timeline?.length ?? 0) - 1 ? (
+                              <View
+                                style={[styles.timelineLine, { backgroundColor: palette.border }]}
+                              />
+                            ) : null}
+                          </View>
+                        ))}
+                      </View>
+                    </View>
+                  ) : null}
+                </View>
+              ) : null}
+
+              <View style={[styles.orderFooter, { borderTopColor: palette.border }]}>
+                <View style={styles.totalContainer}>
+                  <Text style={[styles.totalLabel, { color: palette.textSecondary }]}>
+                    Order Total
+                  </Text>
+                  <Text style={[styles.totalAmount, { color: palette.textPrimary }]}>
+                    ₹{order.total}
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    expandedOrder === order._id ? "Hide order details" : "View order details"
+                  }
+                  style={styles.detailsButton}
+                  onPress={() => toggleOrderDetails(order._id)}
+                >
+                  <Text style={[styles.detailsButtonText, { color: palette.primary }]}>
+                    {expandedOrder === order._id ? "Hide Details" : "View Details"}
+                  </Text>
+                  <ChevronRight size={20} color={palette.primary} />
+                </TouchableOpacity>
+              </View>
             </View>
-          </View>
-        ))}
-      </ScrollView>
+          ))}
+        </ScrollView>
+      )}
     </View>
   );
 }
@@ -294,42 +284,37 @@ export default function Orders() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#fff",
-  },
-  loaderContainer: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: "#fff",
   },
   header: {
+    flexDirection: "row",
+    alignItems: "center",
     padding: 15,
     paddingTop: 50,
-    backgroundColor: "#fff",
     borderBottomWidth: 1,
-    borderBottomColor: "#f0f0f0",
+  },
+  backBtn: {
+    minWidth: 44,
+    minHeight: 44,
+    justifyContent: "center",
+    alignItems: "center",
+    marginRight: 8,
   },
   headerTitle: {
     fontSize: 24,
     fontWeight: "bold",
-    color: "#3e3e3e",
   },
   content: {
     flex: 1,
     padding: 15,
   },
   orderCard: {
-    backgroundColor: "#fff",
     borderRadius: 10,
+    borderWidth: 1,
     marginBottom: 15,
-    shadowColor: "#000",
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
+    shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 3.84,
-    elevation: 5,
+    elevation: 3,
     overflow: "hidden",
   },
   orderHeader: {
@@ -337,30 +322,27 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
     padding: 15,
+    minHeight: 56,
     borderBottomWidth: 1,
-    borderBottomColor: "#f0f0f0",
   },
   orderId: {
     fontSize: 16,
     fontWeight: "bold",
-    color: "#3e3e3e",
   },
   orderDate: {
     fontSize: 14,
-    color: "#666",
     marginTop: 2,
   },
   statusContainer: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#e6f4ea",
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 15,
   },
   orderStatus: {
     fontSize: 14,
-    color: "#00b852",
+    fontWeight: "600",
     marginLeft: 5,
   },
   itemsContainer: {
@@ -381,28 +363,23 @@ const styles = StyleSheet.create({
   },
   brandName: {
     fontSize: 14,
-    color: "#666",
     marginBottom: 2,
   },
   itemName: {
     fontSize: 16,
-    color: "#3e3e3e",
     marginBottom: 2,
   },
   itemSize: {
     fontSize: 14,
-    color: "#666",
     marginBottom: 2,
   },
   itemPrice: {
     fontSize: 16,
     fontWeight: "bold",
-    color: "#3e3e3e",
   },
   orderDetails: {
     padding: 15,
     borderTopWidth: 1,
-    borderTopColor: "#f0f0f0",
   },
   detailSection: {
     marginBottom: 20,
@@ -415,12 +392,10 @@ const styles = StyleSheet.create({
   detailTitle: {
     fontSize: 16,
     fontWeight: "bold",
-    color: "#3e3e3e",
     marginLeft: 10,
   },
   detailText: {
     fontSize: 14,
-    color: "#666",
     lineHeight: 20,
   },
   trackingInfo: {
@@ -428,12 +403,10 @@ const styles = StyleSheet.create({
   },
   trackingNumber: {
     fontSize: 14,
-    color: "#666",
     marginBottom: 5,
   },
   trackingCarrier: {
     fontSize: 14,
-    color: "#666",
   },
   timeline: {
     marginTop: 15,
@@ -447,7 +420,6 @@ const styles = StyleSheet.create({
     width: 12,
     height: 12,
     borderRadius: 6,
-    backgroundColor: "#ff3f6c",
     marginTop: 5,
   },
   timelineLine: {
@@ -456,7 +428,6 @@ const styles = StyleSheet.create({
     top: 17,
     width: 2,
     height: "100%",
-    backgroundColor: "#f0f0f0",
   },
   timelineContent: {
     marginLeft: 15,
@@ -465,22 +436,18 @@ const styles = StyleSheet.create({
   timelineStatus: {
     fontSize: 14,
     fontWeight: "bold",
-    color: "#3e3e3e",
     marginBottom: 2,
   },
   timelineLocation: {
     fontSize: 14,
-    color: "#666",
     marginBottom: 2,
   },
   timelineTimestamp: {
     fontSize: 12,
-    color: "#999",
   },
   orderFooter: {
     padding: 15,
     borderTopWidth: 1,
-    borderTopColor: "#f0f0f0",
   },
   totalContainer: {
     flexDirection: "row",
@@ -490,22 +457,21 @@ const styles = StyleSheet.create({
   },
   totalLabel: {
     fontSize: 16,
-    color: "#666",
   },
   totalAmount: {
     fontSize: 18,
     fontWeight: "bold",
-    color: "#3e3e3e",
   },
   detailsButton: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+    minHeight: 44,
     paddingVertical: 10,
   },
   detailsButtonText: {
     fontSize: 16,
-    color: "#ff3f6c",
+    fontWeight: "600",
     marginRight: 5,
   },
 });

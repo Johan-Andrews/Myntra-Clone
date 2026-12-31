@@ -1,41 +1,24 @@
 const express = require("express");
-const bcrypt = require("bcryptjs");
-const User = require("../models/User");
+const { z } = require("zod");
+const authController = require("../controllers/authController");
+const { requireAuth } = require("../middleware/auth");
+const { validate } = require("../middleware/validate");
+
 const router = express.Router();
 
-router.post("/signup", async (req, res) => {
-  const { fullName, email, password } = req.body;
-  try {
-    const existinguser = await User.findOne({ email });
-    if (existinguser)
-      return res.status(404).json({ message: "User already exisits" });
-    const hashedpassword = await bcrypt.hash(password, 10);
-    const user = new User({
-      fullName,
-      email,
-      password: hashedpassword,
-    });
-    await user.save();
-    const { password: _, ...userData } = user.toObject();
-    res.status(201).json({ user: userData });
-  } catch (error) {
-    console.log(error);
-    return res.status(500).json({ message: "Something went wrong" });
-  }
+const signupSchema = z.object({
+  fullName: z.string().trim().min(1, "Full name is required").max(120),
+  email: z.string().trim().email("Valid email is required"),
+  password: z.string().min(8, "Password must be at least 8 characters").max(128),
 });
-router.post("/login", async (req, res) => {
-  const { email, password } = req.body;
-  try {
-    const user = await User.findOne({ email });
-    if (!user) return res.status(404).json({ message: "User not found" });
-    const ismatch = await bcrypt.compare(password, user.password);
-    if (!ismatch) return res.status(404).json({ message: "Invalid password" });
 
-    const { password: _, ...userData } = user.toObject();
-    res.status(201).json({ user: userData });
-  } catch (error) {
-    console.log(error);
-    return res.status(500).json({ message: "Something went wrong" });
-  }
+const loginSchema = z.object({
+  email: z.string().trim().email("Valid email is required"),
+  password: z.string().min(1, "Password is required"),
 });
-module.exports=router;
+
+router.post("/signup", validate({ body: signupSchema }), authController.signup);
+router.post("/login", validate({ body: loginSchema }), authController.login);
+router.get("/me", requireAuth, authController.me);
+
+module.exports = router;

@@ -1,189 +1,240 @@
-import { useAuth } from "@/context/AuthContext";
-import axios from "axios";
-import { useRouter } from "expo-router";
-import { CreditCard, MapPin, Truck } from "lucide-react-native";
-import React from "react";
-import { useState } from "react";
+import React, { useState } from "react";
 import {
-  View,
-  Text,
-  StyleSheet,
+  ActivityIndicator,
   ScrollView,
+  StyleSheet,
+  Text,
   TextInput,
   TouchableOpacity,
+  View,
 } from "react-native";
+import { useRouter } from "expo-router";
+import { ArrowLeft, CreditCard, MapPin } from "lucide-react-native";
+import { useAuth } from "@/context/AuthContext";
+import { api, extractApiError } from "@/services/api";
+import { useTheme } from "@/theme";
 
 export default function Checkout() {
   const [loading, setLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
+  const [address, setAddress] = useState("123 Main Street, Apt 4B, Mumbai, MH 400001");
+  const [paymentMode, setPaymentMode] = useState<"card" | "upi" | "cod">("card");
   const router = useRouter();
   const { user } = useAuth();
-  const handleplaceorder = async() => {
+  const { palette } = useTheme();
+
+  const handlePlaceOrder = async () => {
     if (!user) {
       router.push("/login");
       return;
     }
+    setErrorMessage("");
     try {
-      await axios.post(`https://myntra-clone-xj36.onrender.com/order/create/${user._id}`, {
-        shippingAddress: "123 Main Street, Apt 4B, New York, NY, 10001",
-        paymentMethod: "Card",
+      setLoading(true);
+      await api.post("/order/create", {
+        shippingAddress: address,
+        paymentMethod: paymentMode.toUpperCase(),
       });
-      router.push("/orders");
+      router.replace("/orders");
     } catch (error) {
-      console.log(error);
+      setErrorMessage(extractApiError(error).message);
+    } finally {
+      setLoading(false);
     }
-
-    
   };
+
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Checkout</Text>
+    <View style={[styles.container, { backgroundColor: palette.background }]}>
+      <View
+        style={[
+          styles.header,
+          { backgroundColor: palette.surface, borderBottomColor: palette.border },
+        ]}
+      >
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+          onPress={() => router.back()}
+          style={styles.backBtn}
+        >
+          <ArrowLeft size={22} color={palette.textPrimary} />
+        </TouchableOpacity>
+        <Text style={[styles.headerTitle, { color: palette.textPrimary }]}>Checkout</Text>
       </View>
+
       <ScrollView style={styles.content}>
-        <View style={styles.section}>
+        {errorMessage ? (
+          <View
+            accessibilityRole="alert"
+            style={[
+              styles.errorBox,
+              { backgroundColor: palette.dangerBg, borderColor: palette.danger },
+            ]}
+          >
+            <Text style={[styles.errorText, { color: palette.danger }]}>{errorMessage}</Text>
+          </View>
+        ) : null}
+
+        <View
+          style={[
+            styles.section,
+            {
+              backgroundColor: palette.surface,
+              borderColor: palette.border,
+              shadowColor: palette.shadow,
+            },
+          ]}
+        >
           <View style={styles.sectionHeader}>
-            <MapPin size={24} color="#ff3f6c" />
-            <Text style={styles.sectionTitle}>Shipping Address</Text>
+            <MapPin size={24} color={palette.primary} />
+            <Text style={[styles.sectionTitle, { color: palette.textPrimary }]}>
+              Shipping Address
+            </Text>
           </View>
-          <View style={styles.form}>
-            <TextInput
-              style={styles.input}
-              placeholder="Full Name"
-              defaultValue="John Doe"
-            />
-            <TextInput
-              style={styles.input}
-              placeholder="Address Line 1"
-              defaultValue="123 Main Street"
-            />
-            <TextInput
-              style={styles.input}
-              placeholder="Address Line 2"
-              defaultValue="Apt 4B"
-            />
-            <View style={styles.row}>
-              <TextInput
-                style={[styles.input, styles.halfInput]}
-                placeholder="City"
-                defaultValue="New York"
-              />
-              <TextInput
-                style={[styles.input, styles.halfInput]}
-                placeholder="State"
-                defaultValue="NY"
-              />
-            </View>
-            <View style={styles.row}>
-              <TextInput
-                style={[styles.input, styles.halfInput]}
-                placeholder="Postal Code"
-                defaultValue="10001"
-              />
-              <TextInput
-                style={[styles.input, styles.halfInput]}
-                placeholder="Country"
-                defaultValue="United States"
-              />
-            </View>
-          </View>
+          <TextInput
+            accessibilityLabel="Shipping address"
+            style={[
+              styles.input,
+              {
+                backgroundColor: palette.surfaceSecondary,
+                color: palette.textPrimary,
+                borderColor: palette.border,
+              },
+            ]}
+            placeholder="Full shipping address"
+            placeholderTextColor={palette.textMuted}
+            value={address}
+            onChangeText={setAddress}
+            multiline
+          />
         </View>
-        {/* Payment Section */}
-        <View style={styles.section}>
+
+        <View
+          style={[
+            styles.section,
+            {
+              backgroundColor: palette.surface,
+              borderColor: palette.border,
+              shadowColor: palette.shadow,
+            },
+          ]}
+        >
           <View style={styles.sectionHeader}>
-            <CreditCard size={24} color="#ff3f6c" />
-            <Text style={styles.sectionTitle}>Payment Method</Text>
+            <CreditCard size={24} color={palette.primary} />
+            <Text style={[styles.sectionTitle, { color: palette.textPrimary }]}>
+              Payment Method
+            </Text>
           </View>
-          <View style={styles.form}>
-            <TextInput
-              style={styles.input}
-              placeholder="Card Number"
-              defaultValue="**** **** **** 4242"
-            />
-            <View style={styles.row}>
-              <TextInput
-                style={[styles.input, styles.halfInput]}
-                placeholder="Expiry Date"
-                defaultValue="12/25"
-              />
-              <TextInput
-                style={[styles.input, styles.halfInput]}
-                placeholder="CVV"
-                defaultValue="***"
-              />
-            </View>
-          </View>
-        </View>
-        {/* Order Summary */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Truck size={24} color="#ff3f6c" />
-            <Text style={styles.sectionTitle}>Order Summary</Text>
-          </View>
-          <View style={styles.summary}>
-            <View style={styles.summaryRow}>
-              <Text style={styles.summaryLabel}>Subtotal</Text>
-              <Text style={styles.summaryValue}>₹3,798</Text>
-            </View>
-            <View style={styles.summaryRow}>
-              <Text style={styles.summaryLabel}>Shipping</Text>
-              <Text style={styles.summaryValue}>₹99</Text>
-            </View>
-            <View style={styles.summaryRow}>
-              <Text style={styles.summaryLabel}>Tax</Text>
-              <Text style={styles.summaryValue}>₹190</Text>
-            </View>
-            <View style={[styles.summaryRow, styles.total]}>
-              <Text style={styles.totalLabel}>Total</Text>
-              <Text style={styles.totalValue}>₹4,087</Text>
-            </View>
+          <View style={styles.modeRow}>
+            {(
+              [
+                { id: "card", label: "Card" },
+                { id: "upi", label: "UPI" },
+                { id: "cod", label: "Cash on Delivery" },
+              ] as const
+            ).map((opt) => {
+              const selected = paymentMode === opt.id;
+              return (
+                <TouchableOpacity
+                  key={opt.id}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected }}
+                  accessibilityLabel={`Pay with ${opt.label}`}
+                  onPress={() => setPaymentMode(opt.id)}
+                  style={[
+                    styles.modeChip,
+                    {
+                      backgroundColor: selected ? palette.primarySoft : palette.surfaceSecondary,
+                      borderColor: selected ? palette.primary : palette.border,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.modeText,
+                      { color: selected ? palette.primary : palette.textPrimary },
+                    ]}
+                  >
+                    {opt.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
           </View>
         </View>
       </ScrollView>
-      <View style={styles.footer}>
+
+      <View
+        style={[
+          styles.footer,
+          { backgroundColor: palette.surface, borderTopColor: palette.border },
+        ]}
+      >
         <TouchableOpacity
-          style={styles.placeOrderButton}
-          onPress={handleplaceorder}
+          accessibilityRole="button"
+          accessibilityLabel="Place order"
+          style={[styles.placeOrderButton, { backgroundColor: palette.primary }]}
+          onPress={handlePlaceOrder}
+          disabled={loading}
         >
-          <Text style={styles.placeOrderButtonText}>PLACE ORDER</Text>
+          {loading ? (
+            <ActivityIndicator color={palette.textOnPrimary} />
+          ) : (
+            <Text style={[styles.placeOrderButtonText, { color: palette.textOnPrimary }]}>
+              PLACE ORDER
+            </Text>
+          )}
         </TouchableOpacity>
       </View>
     </View>
   );
 }
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#fff",
   },
   header: {
+    flexDirection: "row",
+    alignItems: "center",
     padding: 15,
     paddingTop: 50,
-    backgroundColor: "#fff",
     borderBottomWidth: 1,
-    borderBottomColor: "#f0f0f0",
+  },
+  backBtn: {
+    minWidth: 44,
+    minHeight: 44,
+    justifyContent: "center",
+    alignItems: "center",
+    marginRight: 8,
   },
   headerTitle: {
     fontSize: 24,
     fontWeight: "bold",
-    color: "#3e3e3e",
   },
   content: {
     flex: 1,
     padding: 15,
   },
+  errorBox: {
+    padding: 12,
+    borderRadius: 8,
+    borderWidth: 1,
+    marginBottom: 14,
+  },
+  errorText: {
+    fontSize: 14,
+    fontWeight: "600",
+  },
   section: {
     marginBottom: 20,
-    backgroundColor: "#fff",
     borderRadius: 10,
+    borderWidth: 1,
     padding: 15,
-    shadowColor: "#000",
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
+    shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 3.84,
-    elevation: 5,
+    elevation: 3,
   },
   sectionHeader: {
     flexDirection: "row",
@@ -193,72 +244,44 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 18,
     fontWeight: "bold",
-    color: "#3e3e3e",
     marginLeft: 10,
   },
-  form: {
-    gap: 10,
-  },
   input: {
-    backgroundColor: "#f5f5f5",
     padding: 15,
     borderRadius: 10,
+    borderWidth: 1,
     fontSize: 16,
-    marginBottom: 10,
+    minHeight: 56,
   },
-  row: {
+  modeRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
-  },
-  halfInput: {
-    width: "48%",
-  },
-  summary: {
+    flexWrap: "wrap",
     gap: 10,
   },
-  summaryRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    paddingVertical: 5,
+  modeChip: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    minHeight: 44,
+    borderRadius: 8,
+    borderWidth: 1,
+    justifyContent: "center",
   },
-  summaryLabel: {
-    fontSize: 16,
-    color: "#666",
-  },
-  summaryValue: {
-    fontSize: 16,
-    color: "#3e3e3e",
-  },
-  total: {
-    borderTopWidth: 1,
-    borderTopColor: "#f0f0f0",
-    marginTop: 10,
-    paddingTop: 10,
-  },
-  totalLabel: {
-    fontSize: 18,
-    fontWeight: "bold",
-    color: "#3e3e3e",
-  },
-  totalValue: {
-    fontSize: 18,
-    fontWeight: "bold",
-    color: "#ff3f6c",
+  modeText: {
+    fontSize: 14,
+    fontWeight: "600",
   },
   footer: {
     padding: 15,
-    backgroundColor: "#fff",
     borderTopWidth: 1,
-    borderTopColor: "#f0f0f0",
   },
   placeOrderButton: {
-    backgroundColor: "#ff3f6c",
     padding: 15,
+    minHeight: 48,
     borderRadius: 10,
     alignItems: "center",
+    justifyContent: "center",
   },
   placeOrderButtonText: {
-    color: "#fff",
     fontSize: 16,
     fontWeight: "bold",
   },

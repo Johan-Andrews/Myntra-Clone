@@ -1,182 +1,250 @@
+import React, { useCallback, useEffect, useState } from "react";
 import {
-  View,
-  Text,
-  ScrollView,
   Image,
-  TouchableOpacity,
+  ScrollView,
   StyleSheet,
-  ActivityIndicator,
+  Text,
+  TouchableOpacity,
+  View,
 } from "react-native";
-import { useRouter } from "expo-router";
-import { ShoppingBag, Minus, Plus, Trash2 } from "lucide-react-native";
-import React, { useEffect, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { Minus, Plus, ShoppingBag, Trash2 } from "lucide-react-native";
 import { useAuth } from "@/context/AuthContext";
-import axios from "axios";
-
-const bagItems = [
-  {
-    id: 1,
-    name: "White Cotton T-Shirt",
-    brand: "H&M",
-    size: "L",
-    price: 799,
-    quantity: 1,
-    image:
-      "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=500&auto=format&fit=crop",
-  },
-  {
-    id: 2,
-    name: "Blue Denim Jacket",
-    brand: "Levis",
-    size: "M",
-    price: 2999,
-    quantity: 1,
-    image:
-      "https://images.unsplash.com/photo-1523205771623-e0faa4d2813d?w=500&auto=format&fit=crop",
-  },
-];
+import { api, extractApiError } from "@/services/api";
+import { useTheme } from "@/theme";
+import { OfflineBanner, StateView } from "@/components/StateView";
+import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 
 export default function Bag() {
   const router = useRouter();
-
-  const [isLoading, setIsLoading] = useState(false);
   const { user } = useAuth();
-  const [bag, setbag] = useState<any>(null);
-  useEffect(() => {
-    // Simulate loading time
+  const { palette } = useTheme();
+  const { isOffline } = useNetworkStatus();
+  const [isLoading, setIsLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
+  const [bag, setBag] = useState<any[]>([]);
 
-    
-    fetchproduct();
-  }, [user]);
-  const fetchproduct = async () => {
-    if (user) {
-      try {
-        setIsLoading(true);
-        const bag = await axios.get(
-          `https://myntra-clone-xj36.onrender.com/bag/${user._id}`
-        );
-        setbag(bag.data);
-      } catch (error) {
-        console.log(error);
-        setIsLoading(false);
-      } finally {
-        setIsLoading(false);
-      }
+  const fetchBag = useCallback(async () => {
+    if (!user) return;
+    try {
+      setIsLoading(true);
+      setErrorMessage("");
+      const res = await api.get("/bag");
+      const items = Array.isArray(res.data?.items)
+        ? res.data.items
+        : Array.isArray(res.data)
+        ? res.data
+        : [];
+      setBag(items);
+    } catch (error) {
+      setErrorMessage(extractApiError(error).message);
+    } finally {
+      setIsLoading(false);
     }
-  };
+  }, [user]);
+
+  useEffect(() => {
+    fetchBag();
+  }, [fetchBag]);
+
+  useFocusEffect(
+    useCallback(() => {
+      fetchBag();
+    }, [fetchBag])
+  );
+
   if (!user) {
     return (
-      <View style={styles.container}>
-        <View style={styles.header}>
-          <Text style={styles.headerTitle}>Shopping Bag</Text>
+      <View style={[styles.container, { backgroundColor: palette.background }]}>
+        <View
+          style={[
+            styles.header,
+            { backgroundColor: palette.surface, borderBottomColor: palette.border },
+          ]}
+        >
+          <Text style={[styles.headerTitle, { color: palette.textPrimary }]}>Shopping Bag</Text>
         </View>
         <View style={styles.emptyState}>
-          <ShoppingBag size={64} color="#ff3f6c" />
-          <Text style={styles.emptyTitle}>Please login to view your bag</Text>
+          <ShoppingBag size={64} color={palette.primary} />
+          <Text style={[styles.emptyTitle, { color: palette.textPrimary }]}>
+            Please login to view your bag
+          </Text>
           <TouchableOpacity
-            style={styles.loginButton}
+            accessibilityRole="button"
+            accessibilityLabel="Login to view bag"
+            style={[styles.loginButton, { backgroundColor: palette.primary }]}
             onPress={() => router.push("/login")}
           >
-            <Text style={styles.loginButtonText}>LOGIN</Text>
+            <Text style={[styles.loginButtonText, { color: palette.textOnPrimary }]}>LOGIN</Text>
           </TouchableOpacity>
         </View>
       </View>
     );
   }
-  if (isLoading) {
+
+  if (isLoading && bag.length === 0) {
+    return <StateView mode="loading" message="Loading shopping bag..." />;
+  }
+
+  if (errorMessage && bag.length === 0) {
     return (
-      <View style={styles.loaderContainer}>
-        <ActivityIndicator size="large" color="#ff3f6c" />
-      </View>
+      <StateView
+        mode={isOffline ? "offline" : "error"}
+        title={isOffline ? "You are offline" : "Unable to load bag"}
+        message={errorMessage}
+        actionLabel="Retry"
+        onAction={fetchBag}
+      />
     );
   }
-  const total = bag?.reduce(
-    (sum: any, item: any) => sum + item.productId.price * item.quantity,
+
+  const total = bag.reduce(
+    (sum, item) => sum + (item.productId?.price ?? 0) * (item.quantity ?? 1),
     0
   );
-  const handledelete=async(itemid:any)=>{
+
+  const handleDelete = async (itemId: string) => {
     try {
-      await axios.delete(`https://myntra-clone-xj36.onrender.com/bag/${itemid}`)
-      fetchproduct();
+      await api.delete(`/bag/${itemId}`);
+      await fetchBag();
     } catch (error) {
-      console.log(error)
+      setErrorMessage(extractApiError(error).message);
     }
-   
-  }
+  };
+
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Shopping Bag</Text>
+    <View style={[styles.container, { backgroundColor: palette.background }]}>
+      {isOffline ? <OfflineBanner /> : null}
+      <View
+        style={[
+          styles.header,
+          { backgroundColor: palette.surface, borderBottomColor: palette.border },
+        ]}
+      >
+        <Text style={[styles.headerTitle, { color: palette.textPrimary }]}>Shopping Bag</Text>
       </View>
 
-      <ScrollView style={styles.content}>
-        {bag?.map((item: any) => (
-          <View key={item._id} style={styles.bagItem}>
-            <Image
-              source={{ uri: item.productId.images[0] }}
-              style={styles.itemImage}
-            />
-            <View style={styles.itemInfo}>
-              <Text style={styles.brandName}>{item.productId.brand}</Text>
-              <Text style={styles.itemName}>{item.productId.name}</Text>
-              <Text style={styles.itemSize}>Size: {item.size}</Text>
-              <Text style={styles.itemPrice}>₹{item.productId.price}</Text>
+      {bag.length === 0 ? (
+        <StateView
+          mode="empty"
+          title="Your bag is empty"
+          message="Add items from the catalog to start shopping."
+          actionLabel="Browse Products"
+          onAction={() => router.push("/(tabs)")}
+          icon={<ShoppingBag size={48} color={palette.primary} />}
+        />
+      ) : (
+        <>
+          <ScrollView style={styles.content}>
+            {bag.map((item) => (
+              <View
+                key={item._id}
+                style={[
+                  styles.bagItem,
+                  {
+                    backgroundColor: palette.surface,
+                    borderColor: palette.border,
+                    shadowColor: palette.shadow,
+                  },
+                ]}
+              >
+                <Image
+                  source={{ uri: item.productId?.images?.[0] }}
+                  style={styles.itemImage}
+                />
+                <View style={styles.itemInfo}>
+                  <Text style={[styles.brandName, { color: palette.textSecondary }]}>
+                    {item.productId?.brand}
+                  </Text>
+                  <Text style={[styles.itemName, { color: palette.textPrimary }]}>
+                    {item.productId?.name}
+                  </Text>
+                  <Text style={[styles.itemSize, { color: palette.textSecondary }]}>
+                    Size: {item.size}
+                  </Text>
+                  <Text style={[styles.itemPrice, { color: palette.textPrimary }]}>
+                    ₹{item.productId?.price}
+                  </Text>
 
-              <View style={styles.quantityContainer}>
-                <TouchableOpacity style={styles.quantityButton}>
-                  <Minus size={20} color="#3e3e3e" />
-                </TouchableOpacity>
-                <Text style={styles.quantity}>{item.quantity}</Text>
-                <TouchableOpacity style={styles.quantityButton}>
-                  <Plus size={20} color="#3e3e3e" />
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.removeButton} onPress={()=>handledelete(item._id)}>
-                  <Trash2 size={20} color="#ff3f6c" />
-                </TouchableOpacity>
+                  <View style={styles.quantityContainer}>
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel="Decrease quantity"
+                      style={[
+                        styles.quantityButton,
+                        { backgroundColor: palette.surfaceSecondary },
+                      ]}
+                    >
+                      <Minus size={18} color={palette.textPrimary} />
+                    </TouchableOpacity>
+                    <Text style={[styles.quantity, { color: palette.textPrimary }]}>
+                      {item.quantity}
+                    </Text>
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel="Increase quantity"
+                      style={[
+                        styles.quantityButton,
+                        { backgroundColor: palette.surfaceSecondary },
+                      ]}
+                    >
+                      <Plus size={18} color={palette.textPrimary} />
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      accessibilityLabel={`Remove ${item.productId?.name} from bag`}
+                      style={styles.removeButton}
+                      onPress={() => handleDelete(item._id)}
+                    >
+                      <Trash2 size={20} color={palette.danger} />
+                    </TouchableOpacity>
+                  </View>
+                </View>
               </View>
-            </View>
-          </View>
-        ))}
-      </ScrollView>
+            ))}
+          </ScrollView>
 
-      <View style={styles.footer}>
-        <View style={styles.totalContainer}>
-          <Text style={styles.totalLabel}>Total Amount</Text>
-          <Text style={styles.totalAmount}>₹{total}</Text>
-        </View>
-        <TouchableOpacity
-          style={styles.checkoutButton}
-          onPress={() => router.push("/checkout")}
-        >
-          <Text style={styles.checkoutButtonText}>PLACE ORDER</Text>
-        </TouchableOpacity>
-      </View>
+          <View
+            style={[
+              styles.footer,
+              { backgroundColor: palette.surface, borderTopColor: palette.border },
+            ]}
+          >
+            <View style={styles.totalContainer}>
+              <Text style={[styles.totalLabel, { color: palette.textSecondary }]}>
+                Total Amount
+              </Text>
+              <Text style={[styles.totalAmount, { color: palette.textPrimary }]}>₹{total}</Text>
+            </View>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Proceed to checkout"
+              style={[styles.checkoutButton, { backgroundColor: palette.primary }]}
+              onPress={() => router.push("/checkout")}
+            >
+              <Text style={[styles.checkoutButtonText, { color: palette.textOnPrimary }]}>
+                PLACE ORDER
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  loaderContainer: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: "#fff",
-  },
   container: {
     flex: 1,
-    backgroundColor: "#fff",
   },
   header: {
     padding: 15,
     paddingTop: 50,
-    backgroundColor: "#fff",
     borderBottomWidth: 1,
-    borderBottomColor: "#f0f0f0",
   },
   headerTitle: {
     fontSize: 24,
     fontWeight: "bold",
-    color: "#3e3e3e",
   },
   content: {
     flex: 1,
@@ -190,63 +258,55 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     fontSize: 18,
-    color: "#3e3e3e",
     marginTop: 20,
     marginBottom: 20,
+    textAlign: "center",
   },
   loginButton: {
-    backgroundColor: "#ff3f6c",
     paddingHorizontal: 40,
-    paddingVertical: 15,
+    paddingVertical: 14,
+    minHeight: 48,
+    justifyContent: "center",
     borderRadius: 10,
   },
   loginButtonText: {
-    color: "#fff",
     fontSize: 16,
     fontWeight: "bold",
   },
   bagItem: {
     flexDirection: "row",
-    backgroundColor: "#fff",
     borderRadius: 10,
+    borderWidth: 1,
     marginBottom: 15,
-    shadowColor: "#000",
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
+    shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 3.84,
-    elevation: 5,
+    elevation: 3,
     overflow: "hidden",
   },
   itemImage: {
     width: 100,
-    height: 120,
+    height: 130,
   },
   itemInfo: {
     flex: 1,
-    padding: 15,
+    padding: 12,
   },
   brandName: {
     fontSize: 14,
-    color: "#666",
-    marginBottom: 5,
+    marginBottom: 4,
   },
   itemName: {
     fontSize: 16,
-    color: "#3e3e3e",
-    marginBottom: 5,
+    marginBottom: 4,
   },
   itemSize: {
     fontSize: 14,
-    color: "#666",
-    marginBottom: 5,
+    marginBottom: 4,
   },
   itemPrice: {
     fontSize: 16,
     fontWeight: "bold",
-    color: "#3e3e3e",
     marginBottom: 10,
   },
   quantityContainer: {
@@ -254,25 +314,27 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   quantityButton: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: "#f5f5f5",
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     justifyContent: "center",
     alignItems: "center",
   },
   quantity: {
-    marginHorizontal: 15,
+    marginHorizontal: 12,
     fontSize: 16,
+    fontWeight: "600",
   },
   removeButton: {
     marginLeft: "auto",
+    minWidth: 44,
+    minHeight: 44,
+    justifyContent: "center",
+    alignItems: "center",
   },
   footer: {
     padding: 15,
-    backgroundColor: "#fff",
     borderTopWidth: 1,
-    borderTopColor: "#f0f0f0",
   },
   totalContainer: {
     flexDirection: "row",
@@ -282,21 +344,19 @@ const styles = StyleSheet.create({
   },
   totalLabel: {
     fontSize: 16,
-    color: "#3e3e3e",
   },
   totalAmount: {
     fontSize: 18,
     fontWeight: "bold",
-    color: "#3e3e3e",
   },
   checkoutButton: {
-    backgroundColor: "#ff3f6c",
     padding: 15,
+    minHeight: 48,
     borderRadius: 10,
     alignItems: "center",
+    justifyContent: "center",
   },
   checkoutButtonText: {
-    color: "#fff",
     fontSize: 16,
     fontWeight: "bold",
   },

@@ -1,260 +1,211 @@
+import React, { useCallback, useEffect, useState } from "react";
 import {
-  StyleSheet,
   Image,
-  Platform,
-  View,
+  ScrollView,
+  StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
-  ScrollView,
-  ActivityIndicator,
+  View,
 } from "react-native";
-
-import { Collapsible } from "@/components/Collapsible";
-import { ExternalLink } from "@/components/ExternalLink";
-import ParallaxScrollView from "@/components/ParallaxScrollView";
-import { ThemedText } from "@/components/ThemedText";
-import { ThemedView } from "@/components/ThemedView";
-import { IconSymbol } from "@/components/ui/IconSymbol";
-import React, { useEffect, useState } from "react";
 import { useRouter } from "expo-router";
 import { Search, X } from "lucide-react-native";
-import axios from "axios";
+import { api, extractApiError } from "@/services/api";
+import { useTheme } from "@/theme";
+import { OfflineBanner, StateView } from "@/components/StateView";
+import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 
-// const categories = [
-//   {
-//     id: 1,
-//     name: "Men",
-//     subcategories: [
-//       "T-Shirts",
-//       "Shirts",
-//       "Jeans",
-//       "Trousers",
-//       "Suits",
-//       "Activewear",
-//     ],
-//     image:
-//       "https://images.unsplash.com/photo-1617137968427-85924c800a22?w=500&auto=format&fit=crop",
-//     products: [
-//       {
-//         id: 1,
-//         name: "Casual White T-Shirt",
-//         brand: "Roadster",
-//         price: 499,
-//         discount: "60% OFF",
-//         image:
-//           "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=500&auto=format&fit=crop",
-//       },
-//       {
-//         id: 2,
-//         name: "Denim Jacket",
-//         brand: "Levis",
-//         price: 2499,
-//         discount: "40% OFF",
-//         image:
-//           "https://images.unsplash.com/photo-1523205771623-e0faa4d2813d?w=500&auto=format&fit=crop",
-//       },
-//     ],
-//   },
-//   {
-//     id: 2,
-//     name: "Women",
-//     subcategories: [
-//       "Dresses",
-//       "Tops",
-//       "Ethnic Wear",
-//       "Western Wear",
-//       "Activewear",
-//     ],
-//     image:
-//       "https://images.unsplash.com/photo-1618244972963-dbad0c4abf18?w=500&auto=format&fit=crop",
-//     products: [
-//       {
-//         id: 3,
-//         name: "Summer Dress",
-//         brand: "ONLY",
-//         price: 1299,
-//         discount: "50% OFF",
-//         image:
-//           "https://images.unsplash.com/photo-1515372039744-b8f02a3ae446?w=500&auto=format&fit=crop",
-//       },
-//     ],
-//   },
-//   {
-//     id: 3,
-//     name: "Kids",
-//     subcategories: [
-//       "Boys Clothing",
-//       "Girls Clothing",
-//       "Infants",
-//       "Toys",
-//       "School Essentials",
-//     ],
-//     image:
-//       "https://images.unsplash.com/photo-1622290291468-a28f7a7dc6a8?w=500&auto=format&fit=crop",
-//     products: [],
-//   },
-//   {
-//     id: 4,
-//     name: "Beauty",
-//     subcategories: [
-//       "Makeup",
-//       "Skincare",
-//       "Haircare",
-//       "Fragrances",
-//       "Personal Care",
-//     ],
-//     image:
-//       "https://images.unsplash.com/photo-1596462502278-27bfdc403348?w=500&auto=format&fit=crop",
-//     products: [],
-//   },
-//   {
-//     id: 5,
-//     name: "Accessories",
-//     subcategories: ["Watches", "Bags", "Jewellery", "Sunglasses", "Belts"],
-//     image:
-//       "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=500&auto=format&fit=crop",
-//     products: [],
-//   },
-// ];
-
-export default function TabTwoScreen() {
+export default function CategoriesScreen() {
   const router = useRouter();
+  const { palette } = useTheme();
+  const { isOffline } = useNetworkStatus();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
-  const [selectedSubcategory, setSelectedSubcategory] = useState<string | null>(
-    null
-  );
-  const [isLoading, setIsLoading] = useState(false);
-  const [categories, setcategories] = useState<any>(null);
-  useEffect(() => {
-    const fetchproduct = async () => {
-      try {
-        setIsLoading(true);
-        const cat = await axios.get("https://myntra-clone-xj36.onrender.com/category");
-        setcategories(cat.data);
-      } catch (error) {
-        console.log(error);
-        setIsLoading(false);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    fetchproduct();
+  const [selectedSubcategory, setSelectedSubcategory] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState("");
+  const [categories, setCategories] = useState<any[]>([]);
+
+  const fetchCategories = useCallback(async () => {
+    try {
+      setIsLoading(true);
+      setErrorMessage("");
+      const cat = await api.get("/category");
+      setCategories(Array.isArray(cat.data) ? cat.data : []);
+    } catch (error) {
+      setErrorMessage(extractApiError(error).message);
+    } finally {
+      setIsLoading(false);
+    }
   }, []);
-  if (isLoading) {
+
+  useEffect(() => {
+    fetchCategories();
+  }, [fetchCategories]);
+
+  if (isLoading && categories.length === 0) {
+    return <StateView mode="loading" message="Loading categories..." />;
+  }
+
+  if (errorMessage && categories.length === 0) {
     return (
-      <View style={styles.loaderContainer}>
-        <ActivityIndicator size="large" color="#ff3f6c" />
-      </View>
+      <StateView
+        mode={isOffline ? "offline" : "error"}
+        title={isOffline ? "You are offline" : "Unable to load categories"}
+        message={errorMessage}
+        actionLabel="Retry"
+        onAction={fetchCategories}
+      />
     );
   }
-  if (!categories) {
-    return (
-      <View style={styles.container}>
-        <Text>Categories not found</Text>
-      </View>
-    );
-  }
+
   const handleSearch = (query: string) => {
     setSearchQuery(query);
     setSelectedCategory(null);
     setSelectedSubcategory(null);
   };
+
   const clearSearch = () => {
     setSearchQuery("");
     setSelectedCategory(null);
     setSelectedSubcategory(null);
   };
+
   const handleCategorySelect = (categoryId: string) => {
     setSelectedCategory(categoryId);
     setSelectedSubcategory(null);
     setSearchQuery("");
   };
-  const handleSubcategorySelect = (subcategoryId: string) => {
-    setSelectedSubcategory(subcategoryId);
+
+  const handleSubcategorySelect = (subcategoryName: string) => {
+    setSelectedSubcategory((prev) => (prev === subcategoryName ? null : subcategoryName));
     setSearchQuery("");
   };
-  const filtercategories = categories?.filter(
-    (category: any) =>
-      category.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      category.subcategory.some((subcategory: any) =>
-        subcategory.toLowerCase().includes(searchQuery.toLowerCase())
+
+  const queryLower = searchQuery.toLowerCase();
+  const filteredCategories = categories.filter(
+    (category) =>
+      category.name.toLowerCase().includes(queryLower) ||
+      (category.subcategory || []).some((sub: string) =>
+        sub.toLowerCase().includes(queryLower)
       ) ||
-      category.productId.some(
+      (category.productId || []).some(
         (product: any) =>
-          product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          product.brand.toLowerCase().includes(searchQuery.toLowerCase())
+          product?.name?.toLowerCase().includes(queryLower) ||
+          product?.brand?.toLowerCase().includes(queryLower)
       )
   );
-  const selectedcategorydata = selectedCategory
-    ? categories?.find((cat: any) => cat._id === selectedCategory)
+
+  const selectedCategoryData = selectedCategory
+    ? categories.find((cat) => cat._id === selectedCategory)
     : null;
-  const renderProducts = (products: any) => {
-    return products?.map((product: any) => (
-      <TouchableOpacity
-        key={product._id}
-        style={styles.productCard}
-        onPress={() => router.push(`/product/${product._id}`)}
-      >
-        <Image source={{ uri: product.images[0] }} style={styles.productImage} />
-        <View style={styles.productInfo}>
-          <Text style={styles.brandName}>{product.brand}</Text>
-          <Text style={styles.productName}>{product.name}</Text>
-          <View style={styles.priceRow}>
-            <Text style={styles.price}>₹{product.price}</Text>
-            <Text style={styles.discount}>{product.discount}</Text>
-          </View>
-        </View>
-      </TouchableOpacity>
-    ));
-  };
+
+  const displayedProducts = (selectedCategoryData?.productId || []).filter((p: any) => {
+    if (!p) return false;
+    if (!selectedSubcategory) return true;
+    return !p.subcategory || p.subcategory.toLowerCase() === selectedSubcategory.toLowerCase();
+  });
+
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Categories</Text>
+    <View style={[styles.container, { backgroundColor: palette.background }]}>
+      {isOffline ? <OfflineBanner /> : null}
+      <View
+        style={[
+          styles.header,
+          { backgroundColor: palette.surface, borderBottomColor: palette.border },
+        ]}
+      >
+        <Text style={[styles.headerTitle, { color: palette.textPrimary }]}>Categories</Text>
       </View>
 
-      <View style={styles.searchContainer}>
-        <View style={styles.searchInputContainer}>
-          <Search size={20} color="#666" style={styles.searchIcon} />
+      <View
+        style={[
+          styles.searchContainer,
+          { backgroundColor: palette.surface, borderBottomColor: palette.border },
+        ]}
+      >
+        <View
+          style={[
+            styles.searchInputContainer,
+            { backgroundColor: palette.surfaceSecondary, borderColor: palette.border },
+          ]}
+        >
+          <Search size={20} color={palette.textMuted} style={styles.searchIcon} />
           <TextInput
-            style={styles.searchInput}
+            accessibilityLabel="Search categories and products"
+            style={[styles.searchInput, { color: palette.textPrimary }]}
             placeholder="Search for products, brands and more"
+            placeholderTextColor={palette.textMuted}
             value={searchQuery}
             onChangeText={handleSearch}
           />
-          {searchQuery !== "" && (
-            <TouchableOpacity onPress={clearSearch}>
-              <X size={20} color="#666" />
+          {searchQuery !== "" ? (
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Clear search"
+              style={styles.clearButton}
+              onPress={clearSearch}
+            >
+              <X size={20} color={palette.textMuted} />
             </TouchableOpacity>
-          )}
+          ) : null}
         </View>
       </View>
+
       <ScrollView style={styles.content}>
-        {!selectedCategory && (
+        {!selectedCategory && filteredCategories.length === 0 ? (
+          <View style={styles.emptyWrap}>
+            <StateView
+              mode="empty"
+              title="No matching categories"
+              message="Try clearing your search filter."
+              actionLabel={searchQuery ? "Clear Search" : undefined}
+              onAction={searchQuery ? clearSearch : undefined}
+            />
+          </View>
+        ) : null}
+
+        {!selectedCategory && filteredCategories.length > 0 ? (
           <View style={styles.categoriesGrid}>
-            {filtercategories?.map((category: any) => (
+            {filteredCategories.map((category) => (
               <TouchableOpacity
                 key={category._id}
-                style={styles.categoryCard}
+                accessibilityRole="button"
+                accessibilityLabel={`Open ${category.name} category`}
+                style={[
+                  styles.categoryCard,
+                  {
+                    backgroundColor: palette.surface,
+                    borderColor: palette.border,
+                    shadowColor: palette.shadow,
+                  },
+                ]}
                 onPress={() => handleCategorySelect(category._id)}
               >
-                <Image
-                  source={{ uri: category.image }}
-                  style={styles.categoryImage}
-                />
+                <Image source={{ uri: category.image }} style={styles.categoryImage} />
                 <View style={styles.categoryInfo}>
-                  <Text style={styles.categoryName}>{category.name}</Text>
+                  <Text style={[styles.categoryName, { color: palette.textPrimary }]}>
+                    {category.name}
+                  </Text>
                   <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                     <View style={styles.subcategories}>
-                      {category?.subcategory?.map((sub: any, index: any) => (
+                      {category?.subcategory?.map((sub: string, index: number) => (
                         <TouchableOpacity
                           key={index}
-                          style={styles.subcategoryTag}
-                          onPress={() => handleSubcategorySelect(sub)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Filter by ${sub}`}
+                          style={[
+                            styles.subcategoryTag,
+                            { backgroundColor: palette.surfaceSecondary },
+                          ]}
+                          onPress={() => {
+                            handleCategorySelect(category._id);
+                            setSelectedSubcategory(sub);
+                          }}
                         >
-                          <Text style={styles.subcategoryText}>{sub}</Text>
+                          <Text style={[styles.subcategoryText, { color: palette.textSecondary }]}>
+                            {sub}
+                          </Text>
                         </TouchableOpacity>
                       ))}
                     </View>
@@ -263,19 +214,23 @@ export default function TabTwoScreen() {
               </TouchableOpacity>
             ))}
           </View>
-        )}
+        ) : null}
 
-        {selectedcategorydata && (
+        {selectedCategoryData ? (
           <View style={styles.categoryDetail}>
             <View style={styles.categoryHeader}>
               <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Back to categories"
                 style={styles.backButton}
                 onPress={() => setSelectedCategory(null)}
               >
-                <Text style={styles.backButtonText}>← Back to Categories</Text>
+                <Text style={[styles.backButtonText, { color: palette.primary }]}>
+                  ← Back to Categories
+                </Text>
               </TouchableOpacity>
-              <Text style={styles.categoryTitle}>
-                {selectedcategorydata.name}
+              <Text style={[styles.categoryTitle, { color: palette.textPrimary }]}>
+                {selectedCategoryData.name}
               </Text>
             </View>
 
@@ -284,74 +239,101 @@ export default function TabTwoScreen() {
               showsHorizontalScrollIndicator={false}
               style={styles.subcategoriesScroll}
             >
-              {selectedcategorydata.subcategory.map(
-                (sub: any, index: any) => (
+              {(selectedCategoryData.subcategory || []).map((sub: string, index: number) => {
+                const active = selectedSubcategory === sub;
+                return (
                   <TouchableOpacity
                     key={index}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Filter ${sub}`}
                     style={[
                       styles.subcategoryButton,
-                      selectedSubcategory === sub && styles.selectedSubcategory,
+                      {
+                        backgroundColor: active ? palette.primary : palette.surfaceSecondary,
+                      },
                     ]}
                     onPress={() => handleSubcategorySelect(sub)}
                   >
                     <Text
                       style={[
                         styles.subcategoryButtonText,
-                        selectedSubcategory === sub &&
-                          styles.selectedSubcategoryText,
+                        { color: active ? palette.textOnPrimary : palette.textPrimary },
                       ]}
                     >
                       {sub}
                     </Text>
                   </TouchableOpacity>
-                )
-              )}
+                );
+              })}
             </ScrollView>
+
             <View style={styles.productsGrid}>
-              {renderProducts(selectedcategorydata?.productId)}
+              {displayedProducts.map((product: any) => (
+                <TouchableOpacity
+                  key={product._id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${product.brand} ${product.name}`}
+                  style={[
+                    styles.productCard,
+                    {
+                      backgroundColor: palette.surface,
+                      borderColor: palette.border,
+                      shadowColor: palette.shadow,
+                    },
+                  ]}
+                  onPress={() => router.push(`/product/${product._id}`)}
+                >
+                  <Image source={{ uri: product.images?.[0] }} style={styles.productImage} />
+                  <View style={styles.productInfo}>
+                    <Text style={[styles.brandName, { color: palette.textSecondary }]}>
+                      {product.brand}
+                    </Text>
+                    <Text style={[styles.productName, { color: palette.textPrimary }]}>
+                      {product.name}
+                    </Text>
+                    <View style={styles.priceRow}>
+                      <Text style={[styles.price, { color: palette.textPrimary }]}>
+                        ₹{product.price}
+                      </Text>
+                      <Text style={[styles.discount, { color: palette.primary }]}>
+                        {product.discount}
+                      </Text>
+                    </View>
+                  </View>
+                </TouchableOpacity>
+              ))}
             </View>
           </View>
-        )}
+        ) : null}
       </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  loaderContainer: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: "#fff",
-  },
   container: {
     flex: 1,
-    backgroundColor: "#fff",
   },
   header: {
     padding: 15,
     paddingTop: 50,
-    backgroundColor: "#fff",
     borderBottomWidth: 1,
-    borderBottomColor: "#f0f0f0",
   },
   headerTitle: {
     fontSize: 24,
     fontWeight: "bold",
-    color: "#3e3e3e",
   },
   searchContainer: {
     padding: 15,
-    backgroundColor: "#fff",
     borderBottomWidth: 1,
-    borderBottomColor: "#f0f0f0",
   },
   searchInputContainer: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#f5f5f5",
     borderRadius: 10,
-    padding: 10,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    minHeight: 48,
   },
   searchIcon: {
     marginRight: 10,
@@ -359,26 +341,31 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     fontSize: 16,
-    color: "#3e3e3e",
+    minHeight: 44,
+  },
+  clearButton: {
+    minWidth: 44,
+    minHeight: 44,
+    justifyContent: "center",
+    alignItems: "center",
   },
   content: {
     flex: 1,
+  },
+  emptyWrap: {
+    minHeight: 300,
   },
   categoriesGrid: {
     padding: 15,
   },
   categoryCard: {
-    backgroundColor: "#fff",
     borderRadius: 10,
+    borderWidth: 1,
     marginBottom: 15,
-    shadowColor: "#000",
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
+    shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 3.84,
-    elevation: 5,
+    elevation: 3,
     overflow: "hidden",
   },
   categoryImage: {
@@ -391,7 +378,6 @@ const styles = StyleSheet.create({
   categoryName: {
     fontSize: 18,
     fontWeight: "bold",
-    color: "#3e3e3e",
     marginBottom: 10,
   },
   subcategories: {
@@ -399,16 +385,16 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
   },
   subcategoryTag: {
-    backgroundColor: "#f5f5f5",
     paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingVertical: 10,
+    minHeight: 44,
+    justifyContent: "center",
     borderRadius: 15,
     marginRight: 8,
     marginBottom: 8,
   },
   subcategoryText: {
     fontSize: 14,
-    color: "#666",
   },
   categoryDetail: {
     flex: 1,
@@ -418,16 +404,18 @@ const styles = StyleSheet.create({
     marginBottom: 15,
   },
   backButton: {
-    marginBottom: 10,
+    minHeight: 44,
+    justifyContent: "center",
+    alignSelf: "flex-start",
+    marginBottom: 4,
   },
   backButtonText: {
-    color: "#ff3f6c",
     fontSize: 16,
+    fontWeight: "600",
   },
   categoryTitle: {
     fontSize: 24,
     fontWeight: "bold",
-    color: "#3e3e3e",
   },
   subcategoriesScroll: {
     marginBottom: 15,
@@ -435,19 +423,14 @@ const styles = StyleSheet.create({
   subcategoryButton: {
     paddingHorizontal: 20,
     paddingVertical: 10,
+    minHeight: 44,
+    justifyContent: "center",
     borderRadius: 20,
-    backgroundColor: "#f5f5f5",
     marginRight: 10,
-  },
-  selectedSubcategory: {
-    backgroundColor: "#ff3f6c",
   },
   subcategoryButtonText: {
     fontSize: 14,
-    color: "#3e3e3e",
-  },
-  selectedSubcategoryText: {
-    color: "#fff",
+    fontWeight: "600",
   },
   productsGrid: {
     flexDirection: "row",
@@ -456,17 +439,13 @@ const styles = StyleSheet.create({
   },
   productCard: {
     width: "48%",
-    backgroundColor: "#fff",
     borderRadius: 10,
+    borderWidth: 1,
     marginBottom: 15,
-    shadowColor: "#000",
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
+    shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 3.84,
-    elevation: 5,
+    elevation: 3,
     overflow: "hidden",
   },
   productImage: {
@@ -479,12 +458,10 @@ const styles = StyleSheet.create({
   },
   brandName: {
     fontSize: 14,
-    color: "#666",
     marginBottom: 4,
   },
   productName: {
     fontSize: 16,
-    color: "#3e3e3e",
     marginBottom: 8,
   },
   priceRow: {
@@ -494,11 +471,10 @@ const styles = StyleSheet.create({
   price: {
     fontSize: 16,
     fontWeight: "bold",
-    color: "#3e3e3e",
     marginRight: 8,
   },
   discount: {
     fontSize: 14,
-    color: "#ff3f6c",
+    fontWeight: "600",
   },
 });

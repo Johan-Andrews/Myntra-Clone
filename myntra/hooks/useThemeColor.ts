@@ -1,21 +1,28 @@
-/**
- * Learn more about light and dark modes:
- * https://docs.expo.dev/guides/color-schemes/
- */
-
-import { Colors } from '@/constants/Colors';
-import { useColorScheme } from '@/hooks/useColorScheme';
+import { Colors } from "@/constants/Colors";
+import { useTheme } from "@/theme";
 
 export function useThemeColor(
   props: { light?: string; dark?: string },
   colorName: keyof typeof Colors.light & keyof typeof Colors.dark
 ) {
-  const theme = useColorScheme() ?? 'light';
-  const colorFromProps = props[theme];
-
+  const { palette, isDark } = useTheme();
+  const colorFromProps = isDark ? props.dark : props.light;
   if (colorFromProps) {
     return colorFromProps;
-  } else {
-    return Colors[theme][colorName];
+  }
+
+  switch (colorName) {
+    case "background":
+      return palette.background;
+    case "text":
+      return palette.textPrimary;
+    case "tint":
+    case "tabIconSelected":
+      return palette.primary;
+    case "icon":
+    case "tabIconDefault":
+      return palette.textMuted;
+    default:
+      return palette.textPrimary;
   }
 }

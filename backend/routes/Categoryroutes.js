@@ -1,15 +1,9 @@
 const express = require("express");
-const Category = require("../models/Category");
+const catalogController = require("../controllers/catalogController");
+const { optionalAuth } = require("../middleware/auth");
+
 const router = express.Router();
 
-router.get("/", async (req, res) => {
-  try {
-    const categories = await Category.find().populate("productId");
-    res.status(200).json(categories);
-  } catch (error) {
-    console.log(error);
-    return res.status(500).json({ message: "Something went wrong" });
-  }
-});
+router.get("/", optionalAuth, catalogController.getCategories);
 
 module.exports = router;

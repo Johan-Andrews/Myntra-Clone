@@ -1,37 +1,31 @@
 const express = require("express");
-const Wishlist = require("../models/Wishlist");
+const { z } = require("zod");
+const wishlistController = require("../controllers/wishlistController");
+const { requireAuth, requireSelfParam } = require("../middleware/auth");
+const { validate } = require("../middleware/validate");
+
 const router = express.Router();
+const objectIdRegex = /^[0-9a-fA-F]{24}$/;
 
-router.post("/", async (req, res) => {
-  try {
-    const Wishlists = new Wishlist(req.body);
-    const saveitem = await Wishlists.save();
-    res.status(200).json(saveitem);
-  } catch (error) {
-    console.log(error);
-    return res.status(500).json({ message: "Something went wrong" });
-  }
+const addSchema = z.object({
+  productId: z.string().regex(objectIdRegex, "Invalid productId"),
+  userId: z.string().regex(objectIdRegex).optional(),
 });
 
-router.get("/:userid", async (req, res) => {
-  try {
-    const bag = await Wishlist.find({ userId: req.params.userid }).populate(
-      "productId"
-    );
-    res.status(200).json(bag);
-  } catch (error) {
-    console.log(error);
-    return res.status(500).json({ message: "Something went wrong" });
-  }
-});
+router.post("/", requireAuth, validate({ body: addSchema }), wishlistController.add);
+router.get("/", requireAuth, wishlistController.list);
+router.get(
+  "/:userid",
+  requireAuth,
+  validate({ params: z.object({ userid: z.string().regex(objectIdRegex) }) }),
+  requireSelfParam("userid"),
+  wishlistController.list
+);
+router.delete(
+  "/:itemid",
+  requireAuth,
+  validate({ params: z.object({ itemid: z.string().regex(objectIdRegex) }) }),
+  wishlistController.remove
+);
 
-router.delete("/:itemid", async (req, res) => {
-  try {
-    await Wishlist.findByIdAndDelete(req.params.itemid);
-    res.status(200).json({ message: "Item removed from Wishlist" });
-  } catch (error) {
-    console.log(error);
-    return res.status(500).json({ message: "Error removing item from Wishlist" });
-  }
-});
 module.exports = router;
