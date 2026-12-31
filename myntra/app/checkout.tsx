@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   ScrollView,
@@ -9,39 +9,116 @@ import {
   View,
 } from "react-native";
 import { useRouter } from "expo-router";
-import { ArrowLeft, CreditCard, MapPin } from "lucide-react-native";
+import { AlertTriangle, ArrowLeft, CheckCircle2, CreditCard, MapPin, Truck } from "lucide-react-native";
 import { useAuth } from "@/context/AuthContext";
 import { api, extractApiError } from "@/services/api";
 import { useTheme } from "@/theme";
+import { StateView } from "@/components/StateView";
 
 export default function Checkout() {
   const [loading, setLoading] = useState(false);
+  const [validating, setValidating] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
   const [address, setAddress] = useState("123 Main Street, Apt 4B, Mumbai, MH 400001");
-  const [paymentMode, setPaymentMode] = useState<"card" | "upi" | "cod">("card");
+  const [paymentMode, setPaymentMode] = useState<"CARD" | "UPI" | "COD">("CARD");
+  const [validation, setValidation] = useState<any>(null);
+  const [priceConfirmed, setPriceConfirmed] = useState(false);
+  const [confirmationMsg, setConfirmationMsg] = useState("");
+  const checkoutKeyRef = useRef<string>("");
   const router = useRouter();
   const { user } = useAuth();
   const { palette } = useTheme();
+
+  const validateBag = useCallback(async () => {
+    if (!user) {
+      setValidating(false);
+      return;
+    }
+    try {
+      setValidating(true);
+      setErrorMessage("");
+      const res = await api.post("/bag/validate");
+      setValidation(res.data);
+      checkoutKeyRef.current = `checkout-${user._id}-${Date.now()}`;
+    } catch (error) {
+      setErrorMessage(extractApiError(error).message);
+    } finally {
+      setValidating(false);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    validateBag();
+  }, [validateBag]);
 
   const handlePlaceOrder = async () => {
     if (!user) {
       router.push("/login");
       return;
     }
+    if (loading) return;
+
+    const priceChanges = validation?.priceChanges || [];
+    if (priceChanges.length > 0 && !priceConfirmed) {
+      setErrorMessage("Please confirm the updated prices before placing your order.");
+      return;
+    }
+
     setErrorMessage("");
     try {
       setLoading(true);
-      await api.post("/order/create", {
-        shippingAddress: address,
-        paymentMethod: paymentMode.toUpperCase(),
-      });
-      router.replace("/orders");
+      if (!checkoutKeyRef.current) {
+        checkoutKeyRef.current = `checkout-${user._id}-${Date.now()}`;
+      }
+      await api.post(
+        "/bag/checkout",
+        {
+          shippingAddress: address,
+          paymentMethod: paymentMode,
+          confirmPriceChanges: priceConfirmed,
+        },
+        {
+          headers: {
+            "Idempotency-Key": checkoutKeyRef.current,
+          },
+        }
+      );
+      setConfirmationMsg(
+        `Order confirmed using ${paymentMode} (Test/Demo mode — no real payment charged).`
+      );
+      setTimeout(() => {
+        router.replace("/orders");
+      }, 900);
     } catch (error) {
-      setErrorMessage(extractApiError(error).message);
+      const parsed = extractApiError(error);
+      setErrorMessage(parsed.message);
+      if (parsed.code === "PRICE_CHANGED" || parsed.code === "BLOCKED_ITEMS") {
+        await validateBag();
+      }
     } finally {
       setLoading(false);
     }
   };
+
+  if (!user) {
+    return (
+      <StateView
+        mode="empty"
+        title="Login required"
+        message="Please sign in to complete your order."
+        actionLabel="Login"
+        onAction={() => router.push("/login")}
+      />
+    );
+  }
+
+  if (validating) {
+    return <StateView mode="loading" message="Verifying prices and stock..." />;
+  }
+
+  const summary = validation?.summary;
+  const priceChanges = validation?.priceChanges || [];
+  const blockingItems = validation?.blockingItems || [];
 
   return (
     <View style={[styles.container, { backgroundColor: palette.background }]}>
@@ -63,15 +140,69 @@ export default function Checkout() {
       </View>
 
       <ScrollView style={styles.content}>
+        {confirmationMsg ? (
+          <View
+            accessibilityRole="alert"
+            style={[
+              styles.alertBox,
+              { backgroundColor: palette.successBg, borderColor: palette.success },
+            ]}
+          >
+            <CheckCircle2 size={20} color={palette.success} />
+            <Text style={[styles.alertText, { color: palette.success }]}>{confirmationMsg}</Text>
+          </View>
+        ) : null}
+
         {errorMessage ? (
           <View
             accessibilityRole="alert"
             style={[
-              styles.errorBox,
+              styles.alertBox,
               { backgroundColor: palette.dangerBg, borderColor: palette.danger },
             ]}
           >
-            <Text style={[styles.errorText, { color: palette.danger }]}>{errorMessage}</Text>
+            <AlertTriangle size={20} color={palette.danger} />
+            <Text style={[styles.alertText, { color: palette.danger }]}>{errorMessage}</Text>
+          </View>
+        ) : null}
+
+        {priceChanges.length > 0 ? (
+          <View
+            style={[
+              styles.section,
+              { backgroundColor: palette.warningBg, borderColor: palette.warning },
+            ]}
+          >
+            <Text style={[styles.sectionTitle, { color: palette.warning, marginLeft: 0 }]}>
+              Price Update Confirmation Required
+            </Text>
+            {priceChanges.map((pc: any) => (
+              <Text key={String(pc.itemId)} style={[styles.priceChangeText, { color: palette.warning }]}>
+                • {pc.name}: ₹{pc.oldPrice} → ₹{pc.newPrice}
+              </Text>
+            ))}
+            <TouchableOpacity
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: priceConfirmed }}
+              accessibilityLabel="Confirm updated prices"
+              style={[
+                styles.confirmPriceBtn,
+                {
+                  backgroundColor: priceConfirmed ? palette.primary : palette.surface,
+                  borderColor: palette.primary,
+                },
+              ]}
+              onPress={() => setPriceConfirmed((v) => !v)}
+            >
+              <Text
+                style={[
+                  styles.confirmPriceBtnText,
+                  { color: priceConfirmed ? palette.textOnPrimary : palette.primary },
+                ]}
+              >
+                {priceConfirmed ? "Updated Prices Confirmed ✓" : "Confirm Updated Prices"}
+              </Text>
+            </TouchableOpacity>
           </View>
         ) : null}
 
@@ -122,15 +253,15 @@ export default function Checkout() {
           <View style={styles.sectionHeader}>
             <CreditCard size={24} color={palette.primary} />
             <Text style={[styles.sectionTitle, { color: palette.textPrimary }]}>
-              Payment Method
+              Payment Options (Demo / Signed Mock)
             </Text>
           </View>
           <View style={styles.modeRow}>
             {(
               [
-                { id: "card", label: "Card" },
-                { id: "upi", label: "UPI" },
-                { id: "cod", label: "Cash on Delivery" },
+                { id: "CARD", label: "Card (Demo)" },
+                { id: "UPI", label: "UPI (Demo)" },
+                { id: "COD", label: "Cash on Delivery" },
               ] as const
             ).map((opt) => {
               const selected = paymentMode === opt.id;
@@ -139,7 +270,7 @@ export default function Checkout() {
                   key={opt.id}
                   accessibilityRole="radio"
                   accessibilityState={{ selected }}
-                  accessibilityLabel={`Pay with ${opt.label}`}
+                  accessibilityLabel={`Select ${opt.label}`}
                   onPress={() => setPaymentMode(opt.id)}
                   style={[
                     styles.modeChip,
@@ -161,7 +292,54 @@ export default function Checkout() {
               );
             })}
           </View>
+          <Text style={[styles.demoHint, { color: palette.textSecondary }]}>
+            Simulated checkout: selecting an option creates an order and verified transaction record without charging a real card.
+          </Text>
         </View>
+
+        {summary ? (
+          <View
+            style={[
+              styles.section,
+              {
+                backgroundColor: palette.surface,
+                borderColor: palette.border,
+                shadowColor: palette.shadow,
+              },
+            ]}
+          >
+            <View style={styles.sectionHeader}>
+              <Truck size={24} color={palette.primary} />
+              <Text style={[styles.sectionTitle, { color: palette.textPrimary }]}>
+                Order Summary
+              </Text>
+            </View>
+            <View style={styles.summaryRow}>
+              <Text style={[styles.summaryLabel, { color: palette.textSecondary }]}>Subtotal</Text>
+              <Text style={[styles.summaryValue, { color: palette.textPrimary }]}>
+                ₹{summary.subtotal.toFixed(2)}
+              </Text>
+            </View>
+            <View style={styles.summaryRow}>
+              <Text style={[styles.summaryLabel, { color: palette.textSecondary }]}>Shipping</Text>
+              <Text style={[styles.summaryValue, { color: palette.textPrimary }]}>
+                ₹{summary.shipping.toFixed(2)}
+              </Text>
+            </View>
+            <View style={styles.summaryRow}>
+              <Text style={[styles.summaryLabel, { color: palette.textSecondary }]}>Tax (5%)</Text>
+              <Text style={[styles.summaryValue, { color: palette.textPrimary }]}>
+                ₹{summary.tax.toFixed(2)}
+              </Text>
+            </View>
+            <View style={[styles.summaryRow, styles.totalRow, { borderTopColor: palette.border }]}>
+              <Text style={[styles.totalLabel, { color: palette.textPrimary }]}>Total</Text>
+              <Text style={[styles.totalValue, { color: palette.primary }]}>
+                ₹{summary.total.toFixed(2)}
+              </Text>
+            </View>
+          </View>
+        ) : null}
       </ScrollView>
 
       <View
@@ -173,9 +351,17 @@ export default function Checkout() {
         <TouchableOpacity
           accessibilityRole="button"
           accessibilityLabel="Place order"
-          style={[styles.placeOrderButton, { backgroundColor: palette.primary }]}
+          disabled={loading || blockingItems.length > 0 || (validation?.activeCount ?? 0) === 0}
+          style={[
+            styles.placeOrderButton,
+            {
+              backgroundColor:
+                blockingItems.length > 0 || (validation?.activeCount ?? 0) === 0
+                  ? palette.surfaceSecondary
+                  : palette.primary,
+            },
+          ]}
           onPress={handlePlaceOrder}
-          disabled={loading}
         >
           {loading ? (
             <ActivityIndicator color={palette.textOnPrimary} />
@@ -216,15 +402,19 @@ const styles = StyleSheet.create({
     flex: 1,
     padding: 15,
   },
-  errorBox: {
+  alertBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
     padding: 12,
     borderRadius: 8,
     borderWidth: 1,
     marginBottom: 14,
   },
-  errorText: {
+  alertText: {
     fontSize: 14,
     fontWeight: "600",
+    flex: 1,
   },
   section: {
     marginBottom: 20,
@@ -245,6 +435,25 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: "bold",
     marginLeft: 10,
+  },
+  priceChangeText: {
+    fontSize: 14,
+    fontWeight: "600",
+    marginTop: 6,
+  },
+  confirmPriceBtn: {
+    marginTop: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    minHeight: 44,
+    borderRadius: 8,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  confirmPriceBtnText: {
+    fontSize: 14,
+    fontWeight: "700",
   },
   input: {
     padding: 15,
@@ -269,6 +478,36 @@ const styles = StyleSheet.create({
   modeText: {
     fontSize: 14,
     fontWeight: "600",
+  },
+  demoHint: {
+    fontSize: 13,
+    marginTop: 10,
+    lineHeight: 18,
+  },
+  summaryRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingVertical: 5,
+  },
+  summaryLabel: {
+    fontSize: 15,
+  },
+  summaryValue: {
+    fontSize: 15,
+    fontWeight: "600",
+  },
+  totalRow: {
+    borderTopWidth: 1,
+    marginTop: 8,
+    paddingTop: 10,
+  },
+  totalLabel: {
+    fontSize: 17,
+    fontWeight: "700",
+  },
+  totalValue: {
+    fontSize: 18,
+    fontWeight: "700",
   },
   footer: {
     padding: 15,

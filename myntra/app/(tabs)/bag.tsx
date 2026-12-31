@@ -8,12 +8,21 @@ import {
   View,
 } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
-import { Minus, Plus, ShoppingBag, Trash2 } from "lucide-react-native";
+import { AlertTriangle, Bookmark, Minus, Plus, ShoppingBag, Trash2 } from "lucide-react-native";
 import { useAuth } from "@/context/AuthContext";
 import { api, extractApiError } from "@/services/api";
 import { useTheme } from "@/theme";
 import { OfflineBanner, StateView } from "@/components/StateView";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
+
+type CartSummary = {
+  subtotal: number;
+  shipping: number;
+  tax: number;
+  total: number;
+  hasBlockingIssues: boolean;
+  hasPriceChanges: boolean;
+};
 
 export default function Bag() {
   const router = useRouter();
@@ -22,7 +31,25 @@ export default function Bag() {
   const { isOffline } = useNetworkStatus();
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
-  const [bag, setBag] = useState<any[]>([]);
+  const [conflictNotice, setConflictNotice] = useState("");
+  const [activeItems, setActiveItems] = useState<any[]>([]);
+  const [savedItems, setSavedItems] = useState<any[]>([]);
+  const [summary, setSummary] = useState<CartSummary>({
+    subtotal: 0,
+    shipping: 0,
+    tax: 0,
+    total: 0,
+    hasBlockingIssues: false,
+    hasPriceChanges: false,
+  });
+
+  const applyServerCart = (data: any) => {
+    setActiveItems(Array.isArray(data?.activeItems) ? data.activeItems : []);
+    setSavedItems(Array.isArray(data?.savedItems) ? data.savedItems : []);
+    if (data?.summary) {
+      setSummary(data.summary);
+    }
+  };
 
   const fetchBag = useCallback(async () => {
     if (!user) return;
@@ -30,12 +57,7 @@ export default function Bag() {
       setIsLoading(true);
       setErrorMessage("");
       const res = await api.get("/bag");
-      const items = Array.isArray(res.data?.items)
-        ? res.data.items
-        : Array.isArray(res.data)
-        ? res.data
-        : [];
-      setBag(items);
+      applyServerCart(res.data);
     } catch (error) {
       setErrorMessage(extractApiError(error).message);
     } finally {
@@ -52,6 +74,99 @@ export default function Bag() {
       fetchBag();
     }, [fetchBag])
   );
+
+  const handleQuantityChange = async (item: any, delta: number) => {
+    const nextQty = item.quantity + delta;
+    if (nextQty < 1) return;
+
+    const prevActive = activeItems;
+    setConflictNotice("");
+    // Optimistic UI update
+    setActiveItems((curr) =>
+      curr.map((it) => (it._id === item._id ? { ...it, quantity: nextQty } : it))
+    );
+
+    try {
+      await api.patch(`/bag/${item._id}/quantity`, {
+        quantity: nextQty,
+        version: item.version,
+      });
+      await fetchBag();
+    } catch (error) {
+      // Roll back optimistic UI on error
+      setActiveItems(prevActive);
+      const parsed = extractApiError(error);
+      if (parsed.status === 409) {
+        setConflictNotice(
+          "Your bag was updated in another session. Refreshed with the latest quantities."
+        );
+        await fetchBag();
+      } else {
+        setConflictNotice(parsed.message);
+      }
+    }
+  };
+
+  const handleSaveForLater = async (item: any) => {
+    const prevActive = activeItems;
+    const prevSaved = savedItems;
+    setConflictNotice("");
+    setActiveItems((curr) => curr.filter((it) => it._id !== item._id));
+    setSavedItems((curr) => [{ ...item, state: "saved" }, ...curr]);
+
+    try {
+      await api.patch(`/bag/${item._id}/save`, { version: item.version });
+      await fetchBag();
+    } catch (error) {
+      setActiveItems(prevActive);
+      setSavedItems(prevSaved);
+      const parsed = extractApiError(error);
+      setConflictNotice(parsed.message);
+      if (parsed.status === 409) {
+        await fetchBag();
+      }
+    }
+  };
+
+  const handleMoveToCart = async (item: any) => {
+    const prevActive = activeItems;
+    const prevSaved = savedItems;
+    setConflictNotice("");
+    setSavedItems((curr) => curr.filter((it) => it._id !== item._id));
+    setActiveItems((curr) => [{ ...item, state: "active" }, ...curr]);
+
+    try {
+      await api.patch(`/bag/${item._id}/move-to-cart`, { version: item.version });
+      await fetchBag();
+    } catch (error) {
+      setActiveItems(prevActive);
+      setSavedItems(prevSaved);
+      const parsed = extractApiError(error);
+      setConflictNotice(parsed.message);
+      if (parsed.status === 409) {
+        await fetchBag();
+      }
+    }
+  };
+
+  const handleDelete = async (item: any) => {
+    const prevActive = activeItems;
+    const prevSaved = savedItems;
+    setConflictNotice("");
+    setActiveItems((curr) => curr.filter((it) => it._id !== item._id));
+    setSavedItems((curr) => curr.filter((it) => it._id !== item._id));
+
+    try {
+      await api.delete(`/bag/${item._id}?version=${item.version}`);
+      await fetchBag();
+    } catch (error) {
+      setActiveItems(prevActive);
+      setSavedItems(prevSaved);
+      const parsed = extractApiError(error);
+      setConflictNotice(parsed.message);
+      await fetchBag();
+    }
+  };
 
   if (!user) {
     return (
@@ -82,11 +197,11 @@ export default function Bag() {
     );
   }
 
-  if (isLoading && bag.length === 0) {
+  if (isLoading && activeItems.length === 0 && savedItems.length === 0) {
     return <StateView mode="loading" message="Loading shopping bag..." />;
   }
 
-  if (errorMessage && bag.length === 0) {
+  if (errorMessage && activeItems.length === 0 && savedItems.length === 0) {
     return (
       <StateView
         mode={isOffline ? "offline" : "error"}
@@ -98,19 +213,37 @@ export default function Bag() {
     );
   }
 
-  const total = bag.reduce(
-    (sum, item) => sum + (item.productId?.price ?? 0) * (item.quantity ?? 1),
-    0
-  );
-
-  const handleDelete = async (itemId: string) => {
-    try {
-      await api.delete(`/bag/${itemId}`);
-      await fetchBag();
-    } catch (error) {
-      setErrorMessage(extractApiError(error).message);
+  const renderStatusBadge = (item: any) => {
+    if (item.availabilityStatus === "discontinued") {
+      return (
+        <View style={[styles.badge, { backgroundColor: palette.dangerBg }]}>
+          <AlertTriangle size={14} color={palette.danger} />
+          <Text style={[styles.badgeText, { color: palette.danger }]}>Discontinued</Text>
+        </View>
+      );
     }
+    if (item.availabilityStatus === "out_of_stock") {
+      return (
+        <View style={[styles.badge, { backgroundColor: palette.dangerBg }]}>
+          <AlertTriangle size={14} color={palette.danger} />
+          <Text style={[styles.badgeText, { color: palette.danger }]}>Out of Stock</Text>
+        </View>
+      );
+    }
+    if (item.availabilityStatus === "insufficient_stock") {
+      return (
+        <View style={[styles.badge, { backgroundColor: palette.warningBg }]}>
+          <AlertTriangle size={14} color={palette.warning} />
+          <Text style={[styles.badgeText, { color: palette.warning }]}>
+            Only {item.availableStock} left
+          </Text>
+        </View>
+      );
+    }
+    return null;
   };
+
+  const hasAnyItems = activeItems.length > 0 || savedItems.length > 0;
 
   return (
     <View style={[styles.container, { backgroundColor: palette.background }]}>
@@ -124,7 +257,19 @@ export default function Bag() {
         <Text style={[styles.headerTitle, { color: palette.textPrimary }]}>Shopping Bag</Text>
       </View>
 
-      {bag.length === 0 ? (
+      {conflictNotice ? (
+        <View
+          accessibilityRole="alert"
+          style={[
+            styles.noticeBanner,
+            { backgroundColor: palette.warningBg, borderBottomColor: palette.warning },
+          ]}
+        >
+          <Text style={[styles.noticeText, { color: palette.warning }]}>{conflictNotice}</Text>
+        </View>
+      ) : null}
+
+      {!hasAnyItems ? (
         <StateView
           mode="empty"
           title="Your bag is empty"
@@ -136,97 +281,239 @@ export default function Bag() {
       ) : (
         <>
           <ScrollView style={styles.content}>
-            {bag.map((item) => (
-              <View
-                key={item._id}
-                style={[
-                  styles.bagItem,
-                  {
-                    backgroundColor: palette.surface,
-                    borderColor: palette.border,
-                    shadowColor: palette.shadow,
-                  },
-                ]}
-              >
-                <Image
-                  source={{ uri: item.productId?.images?.[0] }}
-                  style={styles.itemImage}
-                />
-                <View style={styles.itemInfo}>
-                  <Text style={[styles.brandName, { color: palette.textSecondary }]}>
-                    {item.productId?.brand}
-                  </Text>
-                  <Text style={[styles.itemName, { color: palette.textPrimary }]}>
-                    {item.productId?.name}
-                  </Text>
-                  <Text style={[styles.itemSize, { color: palette.textSecondary }]}>
-                    Size: {item.size}
-                  </Text>
-                  <Text style={[styles.itemPrice, { color: palette.textPrimary }]}>
-                    ₹{item.productId?.price}
-                  </Text>
+            {activeItems.length > 0 ? (
+              <View style={styles.sectionBlock}>
+                <Text style={[styles.sectionTitle, { color: palette.textSecondary }]}>
+                  ACTIVE ITEMS ({activeItems.length})
+                </Text>
+                {activeItems.map((item) => (
+                  <View
+                    key={item._id}
+                    style={[
+                      styles.bagItem,
+                      {
+                        backgroundColor: palette.surface,
+                        borderColor: item.isBlocked ? palette.danger : palette.border,
+                        shadowColor: palette.shadow,
+                      },
+                    ]}
+                  >
+                    <Image
+                      source={{ uri: item.productId?.images?.[0] }}
+                      style={styles.itemImage}
+                    />
+                    <View style={styles.itemInfo}>
+                      <Text style={[styles.brandName, { color: palette.textSecondary }]}>
+                        {item.productId?.brand || "Brand"}
+                      </Text>
+                      <Text style={[styles.itemName, { color: palette.textPrimary }]}>
+                        {item.productId?.name || "Unavailable product"}
+                      </Text>
+                      <Text style={[styles.itemSize, { color: palette.textSecondary }]}>
+                        Size: {item.size}
+                      </Text>
 
-                  <View style={styles.quantityContainer}>
-                    <TouchableOpacity
-                      accessibilityRole="button"
-                      accessibilityLabel="Decrease quantity"
-                      style={[
-                        styles.quantityButton,
-                        { backgroundColor: palette.surfaceSecondary },
-                      ]}
-                    >
-                      <Minus size={18} color={palette.textPrimary} />
-                    </TouchableOpacity>
-                    <Text style={[styles.quantity, { color: palette.textPrimary }]}>
-                      {item.quantity}
-                    </Text>
-                    <TouchableOpacity
-                      accessibilityRole="button"
-                      accessibilityLabel="Increase quantity"
-                      style={[
-                        styles.quantityButton,
-                        { backgroundColor: palette.surfaceSecondary },
-                      ]}
-                    >
-                      <Plus size={18} color={palette.textPrimary} />
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      accessibilityRole="button"
-                      accessibilityLabel={`Remove ${item.productId?.name} from bag`}
-                      style={styles.removeButton}
-                      onPress={() => handleDelete(item._id)}
-                    >
-                      <Trash2 size={20} color={palette.danger} />
-                    </TouchableOpacity>
+                      <View style={styles.priceRow}>
+                        <Text style={[styles.itemPrice, { color: palette.textPrimary }]}>
+                          ₹{item.currentPrice}
+                        </Text>
+                        {item.priceChanged ? (
+                          <Text style={[styles.oldPrice, { color: palette.textMuted }]}>
+                            Was ₹{item.priceAtAdd}
+                          </Text>
+                        ) : null}
+                      </View>
+
+                      {renderStatusBadge(item)}
+
+                      <View style={styles.quantityContainer}>
+                        <TouchableOpacity
+                          accessibilityRole="button"
+                          accessibilityLabel="Decrease quantity"
+                          disabled={item.quantity <= 1 || item.isBlocked}
+                          onPress={() => handleQuantityChange(item, -1)}
+                          style={[
+                            styles.quantityButton,
+                            { backgroundColor: palette.surfaceSecondary },
+                          ]}
+                        >
+                          <Minus size={18} color={palette.textPrimary} />
+                        </TouchableOpacity>
+                        <Text style={[styles.quantity, { color: palette.textPrimary }]}>
+                          {item.quantity}
+                        </Text>
+                        <TouchableOpacity
+                          accessibilityRole="button"
+                          accessibilityLabel="Increase quantity"
+                          disabled={item.isBlocked}
+                          onPress={() => handleQuantityChange(item, 1)}
+                          style={[
+                            styles.quantityButton,
+                            { backgroundColor: palette.surfaceSecondary },
+                          ]}
+                        >
+                          <Plus size={18} color={palette.textPrimary} />
+                        </TouchableOpacity>
+                      </View>
+
+                      <View style={styles.actionsRow}>
+                        <TouchableOpacity
+                          accessibilityRole="button"
+                          accessibilityLabel={`Save ${item.productId?.name || "item"} for later`}
+                          style={[
+                            styles.secondaryBtn,
+                            {
+                              borderColor: palette.border,
+                              backgroundColor: palette.surfaceSecondary,
+                            },
+                          ]}
+                          onPress={() => handleSaveForLater(item)}
+                        >
+                          <Bookmark size={14} color={palette.textPrimary} />
+                          <Text style={[styles.secondaryBtnText, { color: palette.textPrimary }]}>
+                            Save for Later
+                          </Text>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                          accessibilityRole="button"
+                          accessibilityLabel={`Remove ${item.productId?.name || "item"} from bag`}
+                          style={styles.removeButton}
+                          onPress={() => handleDelete(item)}
+                        >
+                          <Trash2 size={20} color={palette.danger} />
+                        </TouchableOpacity>
+                      </View>
+                    </View>
                   </View>
-                </View>
+                ))}
               </View>
-            ))}
+            ) : (
+              <View style={styles.emptyActiveBox}>
+                <Text style={[styles.emptyActiveText, { color: palette.textSecondary }]}>
+                  No active items in your bag. Move a saved item back to your bag when ready.
+                </Text>
+              </View>
+            )}
+
+            {savedItems.length > 0 ? (
+              <View style={styles.sectionBlock}>
+                <Text style={[styles.sectionTitle, { color: palette.textSecondary }]}>
+                  SAVED FOR LATER ({savedItems.length})
+                </Text>
+                {savedItems.map((item) => (
+                  <View
+                    key={item._id}
+                    style={[
+                      styles.bagItem,
+                      {
+                        backgroundColor: palette.surface,
+                        borderColor: palette.border,
+                        shadowColor: palette.shadow,
+                      },
+                    ]}
+                  >
+                    <Image
+                      source={{ uri: item.productId?.images?.[0] }}
+                      style={styles.itemImage}
+                    />
+                    <View style={styles.itemInfo}>
+                      <Text style={[styles.brandName, { color: palette.textSecondary }]}>
+                        {item.productId?.brand || "Brand"}
+                      </Text>
+                      <Text style={[styles.itemName, { color: palette.textPrimary }]}>
+                        {item.productId?.name || "Unavailable product"}
+                      </Text>
+                      <Text style={[styles.itemSize, { color: palette.textSecondary }]}>
+                        Size: {item.size} · Qty: {item.quantity}
+                      </Text>
+                      <Text style={[styles.itemPrice, { color: palette.textPrimary }]}>
+                        ₹{item.currentPrice}
+                      </Text>
+                      {renderStatusBadge(item)}
+                      <View style={styles.actionsRow}>
+                        <TouchableOpacity
+                          accessibilityRole="button"
+                          accessibilityLabel={`Move ${item.productId?.name || "item"} to bag`}
+                          disabled={item.isBlocked}
+                          style={[
+                            styles.secondaryBtn,
+                            {
+                              borderColor: palette.primary,
+                              backgroundColor: palette.primarySoft,
+                            },
+                          ]}
+                          onPress={() => handleMoveToCart(item)}
+                        >
+                          <Text style={[styles.secondaryBtnText, { color: palette.primary }]}>
+                            Move to Bag
+                          </Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          accessibilityRole="button"
+                          accessibilityLabel={`Remove ${item.productId?.name || "item"}`}
+                          style={styles.removeButton}
+                          onPress={() => handleDelete(item)}
+                        >
+                          <Trash2 size={20} color={palette.danger} />
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  </View>
+                ))}
+              </View>
+            ) : null}
           </ScrollView>
 
-          <View
-            style={[
-              styles.footer,
-              { backgroundColor: palette.surface, borderTopColor: palette.border },
-            ]}
-          >
-            <View style={styles.totalContainer}>
-              <Text style={[styles.totalLabel, { color: palette.textSecondary }]}>
-                Total Amount
-              </Text>
-              <Text style={[styles.totalAmount, { color: palette.textPrimary }]}>₹{total}</Text>
-            </View>
-            <TouchableOpacity
-              accessibilityRole="button"
-              accessibilityLabel="Proceed to checkout"
-              style={[styles.checkoutButton, { backgroundColor: palette.primary }]}
-              onPress={() => router.push("/checkout")}
+          {activeItems.length > 0 ? (
+            <View
+              style={[
+                styles.footer,
+                { backgroundColor: palette.surface, borderTopColor: palette.border },
+              ]}
             >
-              <Text style={[styles.checkoutButtonText, { color: palette.textOnPrimary }]}>
-                PLACE ORDER
-              </Text>
-            </TouchableOpacity>
-          </View>
+              {summary.hasBlockingIssues ? (
+                <Text style={[styles.blockingHint, { color: palette.danger }]}>
+                  Remove or save unavailable/out-of-stock items before placing your order.
+                </Text>
+              ) : null}
+              <View style={styles.totalContainer}>
+                <Text style={[styles.totalLabel, { color: palette.textSecondary }]}>
+                  Active Bag Total (incl. tax & shipping)
+                </Text>
+                <Text style={[styles.totalAmount, { color: palette.textPrimary }]}>
+                  ₹{summary.total.toFixed(2)}
+                </Text>
+              </View>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Proceed to checkout"
+                disabled={summary.hasBlockingIssues}
+                style={[
+                  styles.checkoutButton,
+                  {
+                    backgroundColor: summary.hasBlockingIssues
+                      ? palette.surfaceSecondary
+                      : palette.primary,
+                  },
+                ]}
+                onPress={() => router.push("/checkout")}
+              >
+                <Text
+                  style={[
+                    styles.checkoutButtonText,
+                    {
+                      color: summary.hasBlockingIssues
+                        ? palette.textMuted
+                        : palette.textOnPrimary,
+                    },
+                  ]}
+                >
+                  PLACE ORDER
+                </Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
         </>
       )}
     </View>
@@ -246,9 +533,32 @@ const styles = StyleSheet.create({
     fontSize: 24,
     fontWeight: "bold",
   },
+  noticeBanner: {
+    padding: 12,
+    borderBottomWidth: 1,
+  },
+  noticeText: {
+    fontSize: 13,
+    fontWeight: "600",
+  },
   content: {
     flex: 1,
     padding: 15,
+  },
+  sectionBlock: {
+    marginBottom: 16,
+  },
+  sectionTitle: {
+    fontSize: 12,
+    fontWeight: "700",
+    letterSpacing: 0.8,
+    marginBottom: 10,
+  },
+  emptyActiveBox: {
+    paddingVertical: 16,
+  },
+  emptyActiveText: {
+    fontSize: 14,
   },
   emptyState: {
     flex: 1,
@@ -277,7 +587,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     borderRadius: 10,
     borderWidth: 1,
-    marginBottom: 15,
+    marginBottom: 14,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 3.84,
@@ -286,32 +596,57 @@ const styles = StyleSheet.create({
   },
   itemImage: {
     width: 100,
-    height: 130,
+    height: 150,
   },
   itemInfo: {
     flex: 1,
     padding: 12,
   },
   brandName: {
-    fontSize: 14,
-    marginBottom: 4,
+    fontSize: 13,
+    marginBottom: 2,
   },
   itemName: {
     fontSize: 16,
+    fontWeight: "600",
     marginBottom: 4,
   },
   itemSize: {
-    fontSize: 14,
+    fontSize: 13,
     marginBottom: 4,
+  },
+  priceRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 6,
   },
   itemPrice: {
     fontSize: 16,
     fontWeight: "bold",
-    marginBottom: 10,
+  },
+  oldPrice: {
+    fontSize: 13,
+    textDecorationLine: "line-through",
+  },
+  badge: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    gap: 4,
+    marginBottom: 8,
+  },
+  badgeText: {
+    fontSize: 12,
+    fontWeight: "700",
   },
   quantityContainer: {
     flexDirection: "row",
     alignItems: "center",
+    marginBottom: 8,
   },
   quantityButton: {
     width: 44,
@@ -325,8 +660,26 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "600",
   },
+  actionsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 4,
+  },
+  secondaryBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    minHeight: 44,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  secondaryBtnText: {
+    fontSize: 13,
+    fontWeight: "600",
+  },
   removeButton: {
-    marginLeft: "auto",
     minWidth: 44,
     minHeight: 44,
     justifyContent: "center",
@@ -336,14 +689,21 @@ const styles = StyleSheet.create({
     padding: 15,
     borderTopWidth: 1,
   },
+  blockingHint: {
+    fontSize: 13,
+    fontWeight: "600",
+    marginBottom: 8,
+  },
   totalContainer: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 15,
+    marginBottom: 12,
   },
   totalLabel: {
-    fontSize: 16,
+    fontSize: 14,
+    flex: 1,
+    paddingRight: 8,
   },
   totalAmount: {
     fontSize: 18,
