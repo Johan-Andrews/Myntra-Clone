@@ -124,10 +124,10 @@ async function getRecommendations({ userId = null, productId = null, limit = con
   const [historyDocs, wishlistDocs, cartDocs, currentProduct] = await Promise.all([
     userId
       ? BrowsingHistory.find({ userId })
-          .sort({ viewedAt: -1 })
-          .limit(config.limits.maxBrowsingHistoryPerUser)
-          .select("productId category viewedAt")
-          .lean()
+        .sort({ viewedAt: -1 })
+        .limit(config.limits.maxBrowsingHistoryPerUser)
+        .select("productId category viewedAt")
+        .lean()
       : Promise.resolve([]),
     userId
       ? Wishlist.find({ userId }).limit(50).select("productId").lean()
@@ -186,42 +186,42 @@ async function getRecommendations({ userId = null, productId = null, limit = con
   const [categoryCandidates, coWishlistAgg, popularCandidates] = await Promise.all([
     topCategories.length > 0
       ? Product.find({
-          category: { $in: topCategories },
-          isActive: true,
-          stock: { $gt: 0 },
-          _id: { $nin: excludedObjectIds },
-        })
-          .sort({ popularityScore: -1 })
-          .limit(config.limits.perSourceCandidateCap)
-          .select(PRODUCT_PROJECTION)
-          .lean()
+        category: { $in: topCategories },
+        isActive: true,
+        stock: { $gt: 0 },
+        _id: { $nin: excludedObjectIds },
+      })
+        .sort({ popularityScore: -1 })
+        .limit(config.limits.perSourceCandidateCap)
+        .select(PRODUCT_PROJECTION)
+        .lean()
       : Promise.resolve([]),
     seedProductIds.length > 0
       ? Wishlist.aggregate([
-          { $match: { productId: { $in: seedProductIds } } },
-          { $limit: config.limits.coWishlistSampleUsers },
-          { $group: { _id: null, peerUsers: { $addToSet: "$userId" } } },
-          {
-            $lookup: {
-              from: "wishlists",
-              let: { peers: "$peerUsers" },
-              pipeline: [
-                {
-                  $match: {
-                    $expr: { $in: ["$userId", "$$peers"] },
-                    productId: { $nin: excludedObjectIds },
-                  },
+        { $match: { productId: { $in: seedProductIds } } },
+        { $limit: config.limits.coWishlistSampleUsers },
+        { $group: { _id: null, peerUsers: { $addToSet: "$userId" } } },
+        {
+          $lookup: {
+            from: "wishlists",
+            let: { peers: "$peerUsers" },
+            pipeline: [
+              {
+                $match: {
+                  $expr: { $in: ["$userId", "$$peers"] },
+                  productId: { $nin: excludedObjectIds },
                 },
-                { $group: { _id: "$productId", overlapCount: { $sum: 1 } } },
-                { $sort: { overlapCount: -1 } },
-                { $limit: 60 },
-              ],
-              as: "coItems",
-            },
+              },
+              { $group: { _id: "$productId", overlapCount: { $sum: 1 } } },
+              { $sort: { overlapCount: -1 } },
+              { $limit: 60 },
+            ],
+            as: "coItems",
           },
-          { $unwind: "$coItems" },
-          { $replaceRoot: { newRoot: "$coItems" } },
-        ])
+        },
+        { $unwind: "$coItems" },
+        { $replaceRoot: { newRoot: "$coItems" } },
+      ])
       : Promise.resolve([]),
     Product.find({
       isActive: true,
@@ -245,12 +245,12 @@ async function getRecommendations({ userId = null, productId = null, limit = con
   const coWishlistProducts =
     coWishlistIds.length > 0
       ? await Product.find({
-          _id: { $in: coWishlistIds },
-          isActive: true,
-          stock: { $gt: 0 },
-        })
-          .select(PRODUCT_PROJECTION)
-          .lean()
+        _id: { $in: coWishlistIds },
+        isActive: true,
+        stock: { $gt: 0 },
+      })
+        .select(PRODUCT_PROJECTION)
+        .lean()
       : [];
 
   // Deduplicate and cap total candidate pool at 300
@@ -279,11 +279,11 @@ async function getRecommendations({ userId = null, productId = null, limit = con
 
     const score = isColdStart
       ? (currentProduct?.category && prod.category === currentProduct.category ? 0.65 : 0) +
-        0.35 * popularityNorm
+      0.35 * popularityNorm
       : config.weights.category * catAffinity +
-        config.weights.wishlistOverlap * wishlistScore +
-        config.weights.recencyHistory * recencyScore +
-        config.weights.popularity * popularityNorm;
+      config.weights.wishlistOverlap * wishlistScore +
+      config.weights.recencyHistory * recencyScore +
+      config.weights.popularity * popularityNorm;
 
     return {
       product: prod,
