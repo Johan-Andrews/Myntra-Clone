@@ -16,6 +16,7 @@ import { api, extractApiError } from "@/services/api";
 import { useTheme } from "@/theme";
 import { StateView } from "@/components/StateView";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
+import { recordRecentlyViewed } from "@/services/recentlyViewed";
 
 export default function ProductDetails() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -42,12 +43,15 @@ export default function ProductDetails() {
       setErrorMessage("");
       const res = await api.get(`/product/${id}`);
       setProduct(res.data);
+      if (res.data?._id) {
+        recordRecentlyViewed(res.data, user?._id).catch(() => {});
+      }
     } catch (error) {
       setErrorMessage(extractApiError(error).message);
     } finally {
       setIsLoading(false);
     }
-  }, [id]);
+  }, [id, user?._id]);
 
   useEffect(() => {
     fetchProduct();

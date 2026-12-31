@@ -32,7 +32,7 @@ function createRateLimiter({ windowMs = 60 * 1000, max = 120, prefix = "api" } =
         return next(tooManyRequests("Rate limit exceeded. Please try again shortly."));
       }
       return next();
-    } catch (err) {
+    } catch {
       // Fail open if rate-limit store has a transient issue
       return next();
     }

@@ -12,6 +12,7 @@ const productRouter = require("./routes/Productroutes");
 const bagRouter = require("./routes/Bagroutes");
 const wishlistRouter = require("./routes/Wishlistroutes");
 const orderRouter = require("./routes/OrderRoutes");
+const recentlyViewedRouter = require("./routes/recentlyViewedRoutes");
 
 function isOriginAllowed(origin) {
   if (!origin) return true; // Mobile native apps, curl, Postman, same-origin server requests
@@ -45,6 +46,7 @@ function buildApiRouter() {
   api.use("/wishlist", wishlistRouter);
   api.use("/order", orderRouter);
   api.use("/Order", orderRouter);
+  api.use("/recently-viewed", recentlyViewedRouter);
 
   return api;
 }
