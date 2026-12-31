@@ -4,7 +4,7 @@ import {
   ThemeProvider as NavigationThemeProvider,
 } from "@react-navigation/native";
 import { useFonts } from "expo-font";
-import { Stack } from "expo-router";
+import { Stack, useRouter } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import React, { useEffect, useMemo } from "react";
@@ -12,11 +12,13 @@ import "react-native-reanimated";
 import { AuthProvider } from "@/context/AuthContext";
 import { AppThemeProvider, useTheme } from "@/theme";
 import "@/services/recentlyViewed";
+import { attachNotificationListeners } from "@/services/notifications";
 
 // Prevent the splash screen from auto-hiding until fonts and persisted theme finish loading.
 SplashScreen.preventAutoHideAsync();
 
 function RootNavigator() {
+  const router = useRouter();
   const { palette, isDark, isThemeLoaded } = useTheme();
   const [fontsLoaded] = useFonts({
     SpaceMono: require("../assets/fonts/SpaceMono-Regular.ttf"),
@@ -29,6 +31,12 @@ function RootNavigator() {
       SplashScreen.hideAsync().catch(() => {});
     }
   }, [ready]);
+
+  useEffect(() => {
+    return attachNotificationListeners((url) => {
+      router.push(url as any);
+    });
+  }, [router]);
 
   const navigationTheme = useMemo(() => {
     const base = isDark ? NavDarkTheme : NavLightTheme;

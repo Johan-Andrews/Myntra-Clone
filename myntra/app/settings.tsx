@@ -1,12 +1,29 @@
 import React from "react";
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useRouter } from "expo-router";
-import { ArrowLeft, Check, Monitor, Moon, Palette, Sun } from "lucide-react-native";
+import { ArrowLeft, Bell, Check, Monitor, Moon, Palette, Sun } from "lucide-react-native";
 import { useTheme } from "@/theme";
+import { registerPushNotifications } from "@/services/notifications";
+import { useAuth } from "@/context/AuthContext";
 
 export default function SettingsScreen() {
   const router = useRouter();
+  const { user } = useAuth();
   const { palette, tokens, preference, availableThemes, setThemePreference } = useTheme();
+  const [pushStatus, setPushStatus] = React.useState("");
+
+  const handleEnablePush = async () => {
+    if (!user) {
+      setPushStatus("Please login first to register push notifications.");
+      return;
+    }
+    const res = await registerPushNotifications();
+    if (res.status === "registered") {
+      setPushStatus(`Push notifications enabled (${res.platform}).`);
+    } else {
+      setPushStatus(res.reason);
+    }
+  };
 
   const options = [
     {
@@ -93,6 +110,46 @@ export default function SettingsScreen() {
             </TouchableOpacity>
           );
         })}
+
+        <Text style={[styles.sectionTitle, { color: palette.textSecondary, marginTop: tokens.spacing.lg }]}>
+          PUSH NOTIFICATIONS
+        </Text>
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Enable push notifications"
+          onPress={handleEnablePush}
+          style={[
+            styles.optionCard,
+            {
+              backgroundColor: palette.surface,
+              borderColor: palette.border,
+              borderRadius: tokens.radius.md,
+              padding: tokens.spacing.md,
+            },
+          ]}
+        >
+          <View style={styles.optionLeft}>
+            <View
+              style={[
+                styles.iconBox,
+                {
+                  backgroundColor: palette.primarySoft,
+                  borderRadius: tokens.radius.sm,
+                },
+              ]}
+            >
+              <Bell size={20} color={palette.primary} />
+            </View>
+            <View style={styles.optionTextWrap}>
+              <Text style={[styles.optionLabel, { color: palette.textPrimary }]}>
+                Order & Cart Alerts
+              </Text>
+              <Text style={[styles.optionDescription, { color: palette.textSecondary }]}>
+                {pushStatus || "Tap to register this device for order and cart reminders"}
+              </Text>
+            </View>
+          </View>
+        </TouchableOpacity>
       </ScrollView>
     </View>
   );
