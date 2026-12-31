@@ -13,6 +13,7 @@ import { api, extractApiError } from "@/services/api";
 import { useTheme } from "@/theme";
 import { OfflineBanner, StateView } from "@/components/StateView";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
+import { RecentlyViewedStrip } from "@/components/RecentlyViewedStrip";
 
 const deals = [
   {
@@ -105,6 +106,8 @@ export default function Home() {
         }}
         style={styles.banner}
       />
+
+      <RecentlyViewedStrip />
 
       <View style={styles.section}>
         <View style={styles.sectionHeader}>

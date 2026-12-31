@@ -11,6 +11,7 @@ import React, { useEffect, useMemo } from "react";
 import "react-native-reanimated";
 import { AuthProvider } from "@/context/AuthContext";
 import { AppThemeProvider, useTheme } from "@/theme";
+import "@/services/recentlyViewed";
 
 // Prevent the splash screen from auto-hiding until fonts and persisted theme finish loading.
 SplashScreen.preventAutoHideAsync();

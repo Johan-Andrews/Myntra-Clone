@@ -1,3 +1,8 @@
+// Node 25+ removed buffer.SlowBuffer; jsonwebtoken's buffer-equal-constant-time dependency expects it.
+const bufferModule = require("buffer");
+if (!bufferModule.SlowBuffer) {
+  bufferModule.SlowBuffer = bufferModule.Buffer;
+}
 const jwt = require("jsonwebtoken");
 const { env } = require("../config/env");
 const { unauthorized, forbidden } = require("../utils/errors");
