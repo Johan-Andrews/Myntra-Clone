@@ -14,6 +14,7 @@ import { api, extractApiError } from "@/services/api";
 import { useTheme } from "@/theme";
 import { OfflineBanner, StateView } from "@/components/StateView";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
+import { RecommendationsSection } from "@/components/RecommendationsSection";
 
 type CartSummary = {
   subtotal: number;
@@ -463,6 +464,7 @@ export default function Bag() {
                 ))}
               </View>
             ) : null}
+            <RecommendationsSection title="COMPLETE YOUR LOOK" limit={8} />
           </ScrollView>
 
           {activeItems.length > 0 ? (

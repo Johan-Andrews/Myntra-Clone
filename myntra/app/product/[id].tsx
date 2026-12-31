@@ -17,6 +17,7 @@ import { useTheme } from "@/theme";
 import { StateView } from "@/components/StateView";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 import { recordRecentlyViewed } from "@/services/recentlyViewed";
+import { RecommendationsSection } from "@/components/RecommendationsSection";
 
 export default function ProductDetails() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -275,6 +276,7 @@ export default function ProductDetails() {
             </View>
           </View>
         </View>
+        <RecommendationsSection productId={String(id)} title="YOU MAY ALSO LIKE" />
       </ScrollView>
 
       <View
