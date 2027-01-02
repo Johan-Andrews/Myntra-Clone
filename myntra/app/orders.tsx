@@ -21,12 +21,15 @@ import { api, extractApiError } from "@/services/api";
 import { useTheme } from "@/theme";
 import { OfflineBanner, StateView } from "@/components/StateView";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
+import { useResponsive } from "@/hooks/useResponsive";
 
 export default function Orders() {
   const router = useRouter();
   const { user } = useAuth();
   const { palette } = useTheme();
   const { isOffline } = useNetworkStatus();
+  const { headerTopPadding } = useResponsive();
+  const maxContentWidth = 960;
   const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
@@ -90,19 +93,26 @@ export default function Orders() {
       {isOffline ? <OfflineBanner /> : null}
       <View
         style={[
-          styles.header,
+          styles.headerOuter,
           { backgroundColor: palette.surface, borderBottomColor: palette.border },
         ]}
       >
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-          onPress={() => router.back()}
-          style={styles.backBtn}
+        <View
+          style={[
+            styles.header,
+            { maxWidth: maxContentWidth, paddingTop: headerTopPadding },
+          ]}
         >
-          <ArrowLeft size={22} color={palette.textPrimary} />
-        </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: palette.textPrimary }]}>My Orders</Text>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+            onPress={() => router.back()}
+            style={styles.backBtn}
+          >
+            <ArrowLeft size={22} color={palette.textPrimary} />
+          </TouchableOpacity>
+          <Text style={[styles.headerTitle, { color: palette.textPrimary }]}>My Orders</Text>
+        </View>
       </View>
 
       {orders.length === 0 ? (
@@ -115,166 +125,168 @@ export default function Orders() {
           icon={<Package size={48} color={palette.primary} />}
         />
       ) : (
-        <ScrollView style={styles.content}>
-          {orders.map((order) => (
-            <View
-              key={order._id}
-              style={[
-                styles.orderCard,
-                {
-                  backgroundColor: palette.surface,
-                  borderColor: palette.border,
-                  shadowColor: palette.shadow,
-                },
-              ]}
-            >
-              <TouchableOpacity
-                accessibilityRole="button"
-                accessibilityLabel={`Toggle details for order ${order._id}`}
-                style={[styles.orderHeader, { borderBottomColor: palette.border }]}
-                onPress={() => toggleOrderDetails(order._id)}
+        <ScrollView style={styles.content} contentContainerStyle={styles.scrollContent}>
+          <View style={[styles.mainContainer, { maxWidth: maxContentWidth }]}>
+            {orders.map((order) => (
+              <View
+                key={order._id}
+                style={[
+                  styles.orderCard,
+                  {
+                    backgroundColor: palette.surface,
+                    borderColor: palette.border,
+                    shadowColor: palette.shadow,
+                  },
+                ]}
               >
-                <View>
-                  <Text style={[styles.orderId, { color: palette.textPrimary }]}>
-                    Order #{String(order._id).slice(-8).toUpperCase()}
-                  </Text>
-                  <Text style={[styles.orderDate, { color: palette.textSecondary }]}>
-                    {order.date ? new Date(order.date).toLocaleDateString() : ""}
-                  </Text>
-                </View>
-                <View style={[styles.statusContainer, { backgroundColor: palette.successBg }]}>
-                  <Package size={16} color={palette.success} />
-                  <Text style={[styles.orderStatus, { color: palette.success }]}>
-                    {order.status}
-                  </Text>
-                </View>
-              </TouchableOpacity>
-
-              <View style={styles.itemsContainer}>
-                {(order.items || []).map((item: any, idx: number) => (
-                  <View key={item._id || idx} style={styles.orderItem}>
-                    <Image
-                      source={{ uri: item.productId?.images?.[0] }}
-                      style={styles.itemImage}
-                    />
-                    <View style={styles.itemInfo}>
-                      <Text style={[styles.brandName, { color: palette.textSecondary }]}>
-                        {item.productId?.brand || "Brand"}
-                      </Text>
-                      <Text style={[styles.itemName, { color: palette.textPrimary }]}>
-                        {item.productId?.name || "Product"}
-                      </Text>
-                      <Text style={[styles.itemSize, { color: palette.textSecondary }]}>
-                        Size: {item.size} · Qty: {item.quantity}
-                      </Text>
-                      <Text style={[styles.itemPrice, { color: palette.textPrimary }]}>
-                        ₹{item.price ?? item.productId?.price ?? 0}
-                      </Text>
-                    </View>
-                  </View>
-                ))}
-              </View>
-
-              {expandedOrder === order._id ? (
-                <View style={[styles.orderDetails, { borderTopColor: palette.border }]}>
-                  <View style={styles.detailSection}>
-                    <View style={styles.detailHeader}>
-                      <MapPin size={20} color={palette.textPrimary} />
-                      <Text style={[styles.detailTitle, { color: palette.textPrimary }]}>
-                        Shipping Address
-                      </Text>
-                    </View>
-                    <Text style={[styles.detailText, { color: palette.textSecondary }]}>
-                      {order.shippingAddress}
-                    </Text>
-                  </View>
-
-                  <View style={styles.detailSection}>
-                    <View style={styles.detailHeader}>
-                      <CreditCard size={20} color={palette.textPrimary} />
-                      <Text style={[styles.detailTitle, { color: palette.textPrimary }]}>
-                        Payment Method
-                      </Text>
-                    </View>
-                    <Text style={[styles.detailText, { color: palette.textSecondary }]}>
-                      {order.paymentMethod}
-                    </Text>
-                  </View>
-
-                  {order.tracking ? (
-                    <View style={styles.detailSection}>
-                      <View style={styles.detailHeader}>
-                        <Truck size={20} color={palette.textPrimary} />
-                        <Text style={[styles.detailTitle, { color: palette.textPrimary }]}>
-                          Tracking Information
-                        </Text>
-                      </View>
-                      <View style={styles.trackingInfo}>
-                        <Text style={[styles.trackingNumber, { color: palette.textSecondary }]}>
-                          Tracking Number: {order.tracking.number}
-                        </Text>
-                        <Text style={[styles.trackingCarrier, { color: palette.textSecondary }]}>
-                          Carrier: {order.tracking.carrier}
-                        </Text>
-                      </View>
-
-                      <View style={styles.timeline}>
-                        {(order.tracking.timeline || []).map((event: any, index: number) => (
-                          <View key={index} style={styles.timelineEvent}>
-                            <View
-                              style={[styles.timelinePoint, { backgroundColor: palette.primary }]}
-                            />
-                            <View style={styles.timelineContent}>
-                              <Text style={[styles.timelineStatus, { color: palette.textPrimary }]}>
-                                {event.status}
-                              </Text>
-                              <Text
-                                style={[styles.timelineLocation, { color: palette.textSecondary }]}
-                              >
-                                {event.location}
-                              </Text>
-                              <Text style={[styles.timelineTimestamp, { color: palette.textMuted }]}>
-                                {event.timestamp}
-                              </Text>
-                            </View>
-                            {index !== (order.tracking.timeline?.length ?? 0) - 1 ? (
-                              <View
-                                style={[styles.timelineLine, { backgroundColor: palette.border }]}
-                              />
-                            ) : null}
-                          </View>
-                        ))}
-                      </View>
-                    </View>
-                  ) : null}
-                </View>
-              ) : null}
-
-              <View style={[styles.orderFooter, { borderTopColor: palette.border }]}>
-                <View style={styles.totalContainer}>
-                  <Text style={[styles.totalLabel, { color: palette.textSecondary }]}>
-                    Order Total
-                  </Text>
-                  <Text style={[styles.totalAmount, { color: palette.textPrimary }]}>
-                    ₹{order.total}
-                  </Text>
-                </View>
                 <TouchableOpacity
                   accessibilityRole="button"
-                  accessibilityLabel={
-                    expandedOrder === order._id ? "Hide order details" : "View order details"
-                  }
-                  style={styles.detailsButton}
+                  accessibilityLabel={`Toggle details for order ${order._id}`}
+                  style={[styles.orderHeader, { borderBottomColor: palette.border }]}
                   onPress={() => toggleOrderDetails(order._id)}
                 >
-                  <Text style={[styles.detailsButtonText, { color: palette.primary }]}>
-                    {expandedOrder === order._id ? "Hide Details" : "View Details"}
-                  </Text>
-                  <ChevronRight size={20} color={palette.primary} />
+                  <View>
+                    <Text style={[styles.orderId, { color: palette.textPrimary }]}>
+                      Order #{String(order._id).slice(-8).toUpperCase()}
+                    </Text>
+                    <Text style={[styles.orderDate, { color: palette.textSecondary }]}>
+                      {order.date ? new Date(order.date).toLocaleDateString() : ""}
+                    </Text>
+                  </View>
+                  <View style={[styles.statusContainer, { backgroundColor: palette.successBg }]}>
+                    <Package size={16} color={palette.success} />
+                    <Text style={[styles.orderStatus, { color: palette.success }]}>
+                      {order.status}
+                    </Text>
+                  </View>
                 </TouchableOpacity>
+
+                <View style={styles.itemsContainer}>
+                  {(order.items || []).map((item: any, idx: number) => (
+                    <View key={item._id || idx} style={styles.orderItem}>
+                      <Image
+                        source={{ uri: item.productId?.images?.[0] }}
+                        style={styles.itemImage}
+                      />
+                      <View style={styles.itemInfo}>
+                        <Text style={[styles.brandName, { color: palette.textSecondary }]}>
+                          {item.productId?.brand || "Brand"}
+                        </Text>
+                        <Text style={[styles.itemName, { color: palette.textPrimary }]}>
+                          {item.productId?.name || "Product"}
+                        </Text>
+                        <Text style={[styles.itemSize, { color: palette.textSecondary }]}>
+                          Size: {item.size} · Qty: {item.quantity}
+                        </Text>
+                        <Text style={[styles.itemPrice, { color: palette.textPrimary }]}>
+                          ₹{item.price ?? item.productId?.price ?? 0}
+                        </Text>
+                      </View>
+                    </View>
+                  ))}
+                </View>
+
+                {expandedOrder === order._id ? (
+                  <View style={[styles.orderDetails, { borderTopColor: palette.border }]}>
+                    <View style={styles.detailSection}>
+                      <View style={styles.detailHeader}>
+                        <MapPin size={20} color={palette.textPrimary} />
+                        <Text style={[styles.detailTitle, { color: palette.textPrimary }]}>
+                          Shipping Address
+                        </Text>
+                      </View>
+                      <Text style={[styles.detailText, { color: palette.textSecondary }]}>
+                        {order.shippingAddress}
+                      </Text>
+                    </View>
+
+                    <View style={styles.detailSection}>
+                      <View style={styles.detailHeader}>
+                        <CreditCard size={20} color={palette.textPrimary} />
+                        <Text style={[styles.detailTitle, { color: palette.textPrimary }]}>
+                          Payment Method
+                        </Text>
+                      </View>
+                      <Text style={[styles.detailText, { color: palette.textSecondary }]}>
+                        {order.paymentMethod}
+                      </Text>
+                    </View>
+
+                    {order.tracking ? (
+                      <View style={styles.detailSection}>
+                        <View style={styles.detailHeader}>
+                          <Truck size={20} color={palette.textPrimary} />
+                          <Text style={[styles.detailTitle, { color: palette.textPrimary }]}>
+                            Tracking Information
+                          </Text>
+                        </View>
+                        <View style={styles.trackingInfo}>
+                          <Text style={[styles.trackingNumber, { color: palette.textSecondary }]}>
+                            Tracking Number: {order.tracking.number}
+                          </Text>
+                          <Text style={[styles.trackingCarrier, { color: palette.textSecondary }]}>
+                            Carrier: {order.tracking.carrier}
+                          </Text>
+                        </View>
+
+                        <View style={styles.timeline}>
+                          {(order.tracking.timeline || []).map((event: any, index: number) => (
+                            <View key={index} style={styles.timelineEvent}>
+                              <View
+                                style={[styles.timelinePoint, { backgroundColor: palette.primary }]}
+                              />
+                              <View style={styles.timelineContent}>
+                                <Text style={[styles.timelineStatus, { color: palette.textPrimary }]}>
+                                  {event.status}
+                                </Text>
+                                <Text
+                                  style={[styles.timelineLocation, { color: palette.textSecondary }]}
+                                >
+                                  {event.location}
+                                </Text>
+                                <Text style={[styles.timelineTimestamp, { color: palette.textMuted }]}>
+                                  {event.timestamp}
+                                </Text>
+                              </View>
+                              {index !== (order.tracking.timeline?.length ?? 0) - 1 ? (
+                                <View
+                                  style={[styles.timelineLine, { backgroundColor: palette.border }]}
+                                />
+                              ) : null}
+                            </View>
+                          ))}
+                        </View>
+                      </View>
+                    ) : null}
+                  </View>
+                ) : null}
+
+                <View style={[styles.orderFooter, { borderTopColor: palette.border }]}>
+                  <View style={styles.totalContainer}>
+                    <Text style={[styles.totalLabel, { color: palette.textSecondary }]}>
+                      Order Total
+                    </Text>
+                    <Text style={[styles.totalAmount, { color: palette.textPrimary }]}>
+                      ₹{order.total}
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      expandedOrder === order._id ? "Hide order details" : "View order details"
+                    }
+                    style={styles.detailsButton}
+                    onPress={() => toggleOrderDetails(order._id)}
+                  >
+                    <Text style={[styles.detailsButtonText, { color: palette.primary }]}>
+                      {expandedOrder === order._id ? "Hide Details" : "View Details"}
+                    </Text>
+                    <ChevronRight size={20} color={palette.primary} />
+                  </TouchableOpacity>
+                </View>
               </View>
-            </View>
-          ))}
+            ))}
+          </View>
         </ScrollView>
       )}
     </View>
@@ -284,13 +296,18 @@ export default function Orders() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    minHeight: 0,
+  },
+  headerOuter: {
+    borderBottomWidth: 1,
   },
   header: {
+    width: "100%",
+    alignSelf: "center",
     flexDirection: "row",
     alignItems: "center",
-    padding: 15,
-    paddingTop: 50,
-    borderBottomWidth: 1,
+    paddingHorizontal: 15,
+    paddingBottom: 12,
   },
   backBtn: {
     minWidth: 44,
@@ -305,6 +322,14 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
+    minHeight: 0,
+  },
+  scrollContent: {
+    paddingBottom: 32,
+  },
+  mainContainer: {
+    width: "100%",
+    alignSelf: "center",
     padding: 15,
   },
   orderCard: {

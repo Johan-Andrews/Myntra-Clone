@@ -2,9 +2,12 @@ import { Tabs } from "expo-router";
 import React from "react";
 import { Chrome, Heart, Search, ShoppingBag, User } from "lucide-react-native";
 import { useTheme } from "@/theme";
+import { useResponsive } from "@/hooks/useResponsive";
 
 export default function TabLayout() {
   const { palette } = useTheme();
+  const { bottomSafePadding, isWide } = useResponsive();
+
   return (
     <Tabs
       screenOptions={{
@@ -13,7 +16,12 @@ export default function TabLayout() {
         tabBarStyle: {
           backgroundColor: palette.tabBarBackground,
           borderTopColor: palette.tabBarBorder,
+          height: 58 + (bottomSafePadding > 12 ? bottomSafePadding - 8 : 0),
+          paddingBottom: Math.max(bottomSafePadding - 6, 6),
+          paddingTop: 4,
+          justifyContent: isWide ? "center" : undefined,
         },
+        tabBarItemStyle: isWide ? { maxWidth: 160 } : undefined,
         headerShown: false,
       }}
     >

@@ -5,11 +5,14 @@ import { ArrowLeft, Bell, Check, Monitor, Moon, Palette, Sun } from "lucide-reac
 import { useTheme } from "@/theme";
 import { registerPushNotifications } from "@/services/notifications";
 import { useAuth } from "@/context/AuthContext";
+import { useResponsive } from "@/hooks/useResponsive";
 
 export default function SettingsScreen() {
   const router = useRouter();
   const { user } = useAuth();
   const { palette, tokens, preference, availableThemes, setThemePreference } = useTheme();
+  const { headerTopPadding } = useResponsive();
+  const maxContentWidth = 760;
   const [pushStatus, setPushStatus] = React.useState("");
 
   const handleEnablePush = async () => {
@@ -44,112 +47,140 @@ export default function SettingsScreen() {
     <View style={[styles.container, { backgroundColor: palette.background }]}>
       <View
         style={[
-          styles.header,
-          {
-            backgroundColor: palette.surface,
-            borderBottomColor: palette.border,
-            paddingHorizontal: tokens.spacing.md,
-          },
+          styles.headerOuter,
+          { backgroundColor: palette.surface, borderBottomColor: palette.border },
         ]}
       >
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-          onPress={() => router.back()}
-          style={styles.backButton}
-        >
-          <ArrowLeft size={22} color={palette.textPrimary} />
-        </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: palette.textPrimary }]}>Appearance & Settings</Text>
-      </View>
-
-      <ScrollView contentContainerStyle={{ padding: tokens.spacing.md }}>
-        <Text style={[styles.sectionTitle, { color: palette.textSecondary }]}>THEME PREFERENCE</Text>
-
-        {options.map((opt) => {
-          const isSelected = preference === opt.id;
-          const IconComponent = opt.icon;
-          return (
-            <TouchableOpacity
-              key={opt.id}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: isSelected }}
-              accessibilityLabel={`Select ${opt.label} theme`}
-              onPress={() => setThemePreference(opt.id)}
-              style={[
-                styles.optionCard,
-                {
-                  backgroundColor: isSelected ? palette.primarySoft : palette.surface,
-                  borderColor: isSelected ? palette.primary : palette.border,
-                  borderRadius: tokens.radius.md,
-                  padding: tokens.spacing.md,
-                  marginBottom: tokens.spacing.sm,
-                },
-              ]}
-            >
-              <View style={styles.optionLeft}>
-                <View
-                  style={[
-                    styles.iconBox,
-                    {
-                      backgroundColor: palette.surfaceSecondary,
-                      borderRadius: tokens.radius.sm,
-                    },
-                  ]}
-                >
-                  <IconComponent size={20} color={isSelected ? palette.primary : palette.textPrimary} />
-                </View>
-                <View style={styles.optionTextWrap}>
-                  <Text style={[styles.optionLabel, { color: palette.textPrimary }]}>{opt.label}</Text>
-                  <Text style={[styles.optionDescription, { color: palette.textSecondary }]}>
-                    {opt.description}
-                  </Text>
-                </View>
-              </View>
-              {isSelected ? <Check size={20} color={palette.primary} /> : null}
-            </TouchableOpacity>
-          );
-        })}
-
-        <Text style={[styles.sectionTitle, { color: palette.textSecondary, marginTop: tokens.spacing.lg }]}>
-          PUSH NOTIFICATIONS
-        </Text>
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel="Enable push notifications"
-          onPress={handleEnablePush}
+        <View
           style={[
-            styles.optionCard,
+            styles.header,
             {
-              backgroundColor: palette.surface,
-              borderColor: palette.border,
-              borderRadius: tokens.radius.md,
-              padding: tokens.spacing.md,
+              maxWidth: maxContentWidth,
+              paddingTop: headerTopPadding,
+              paddingHorizontal: tokens.spacing.md,
             },
           ]}
         >
-          <View style={styles.optionLeft}>
-            <View
-              style={[
-                styles.iconBox,
-                {
-                  backgroundColor: palette.primarySoft,
-                  borderRadius: tokens.radius.sm,
-                },
-              ]}
-            >
-              <Bell size={20} color={palette.primary} />
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+            onPress={() => router.back()}
+            style={styles.backButton}
+          >
+            <ArrowLeft size={22} color={palette.textPrimary} />
+          </TouchableOpacity>
+          <Text style={[styles.headerTitle, { color: palette.textPrimary }]}>
+            Appearance & Settings
+          </Text>
+        </View>
+      </View>
+
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+        <View
+          style={[
+            styles.mainContainer,
+            { maxWidth: maxContentWidth, padding: tokens.spacing.md },
+          ]}
+        >
+          <Text style={[styles.sectionTitle, { color: palette.textSecondary }]}>
+            THEME PREFERENCE
+          </Text>
+
+          {options.map((opt) => {
+            const isSelected = preference === opt.id;
+            const IconComponent = opt.icon;
+            return (
+              <TouchableOpacity
+                key={opt.id}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: isSelected }}
+                accessibilityLabel={`Select ${opt.label} theme`}
+                onPress={() => setThemePreference(opt.id)}
+                style={[
+                  styles.optionCard,
+                  {
+                    backgroundColor: isSelected ? palette.primarySoft : palette.surface,
+                    borderColor: isSelected ? palette.primary : palette.border,
+                    borderRadius: tokens.radius.md,
+                    padding: tokens.spacing.md,
+                    marginBottom: tokens.spacing.sm,
+                  },
+                ]}
+              >
+                <View style={styles.optionLeft}>
+                  <View
+                    style={[
+                      styles.iconBox,
+                      {
+                        backgroundColor: palette.surfaceSecondary,
+                        borderRadius: tokens.radius.sm,
+                      },
+                    ]}
+                  >
+                    <IconComponent
+                      size={20}
+                      color={isSelected ? palette.primary : palette.textPrimary}
+                    />
+                  </View>
+                  <View style={styles.optionTextWrap}>
+                    <Text style={[styles.optionLabel, { color: palette.textPrimary }]}>
+                      {opt.label}
+                    </Text>
+                    <Text style={[styles.optionDescription, { color: palette.textSecondary }]}>
+                      {opt.description}
+                    </Text>
+                  </View>
+                </View>
+                {isSelected ? <Check size={20} color={palette.primary} /> : null}
+              </TouchableOpacity>
+            );
+          })}
+
+          <Text
+            style={[
+              styles.sectionTitle,
+              { color: palette.textSecondary, marginTop: tokens.spacing.lg },
+            ]}
+          >
+            PUSH NOTIFICATIONS
+          </Text>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Enable push notifications"
+            onPress={handleEnablePush}
+            style={[
+              styles.optionCard,
+              {
+                backgroundColor: palette.surface,
+                borderColor: palette.border,
+                borderRadius: tokens.radius.md,
+                padding: tokens.spacing.md,
+              },
+            ]}
+          >
+            <View style={styles.optionLeft}>
+              <View
+                style={[
+                  styles.iconBox,
+                  {
+                    backgroundColor: palette.primarySoft,
+                    borderRadius: tokens.radius.sm,
+                  },
+                ]}
+              >
+                <Bell size={20} color={palette.primary} />
+              </View>
+              <View style={styles.optionTextWrap}>
+                <Text style={[styles.optionLabel, { color: palette.textPrimary }]}>
+                  Order & Cart Alerts
+                </Text>
+                <Text style={[styles.optionDescription, { color: palette.textSecondary }]}>
+                  {pushStatus || "Tap to register this device for order and cart reminders"}
+                </Text>
+              </View>
             </View>
-            <View style={styles.optionTextWrap}>
-              <Text style={[styles.optionLabel, { color: palette.textPrimary }]}>
-                Order & Cart Alerts
-              </Text>
-              <Text style={[styles.optionDescription, { color: palette.textSecondary }]}>
-                {pushStatus || "Tap to register this device for order and cart reminders"}
-              </Text>
-            </View>
-          </View>
-        </TouchableOpacity>
+          </TouchableOpacity>
+        </View>
       </ScrollView>
     </View>
   );
@@ -158,13 +189,17 @@ export default function SettingsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    minHeight: 0,
+  },
+  headerOuter: {
+    borderBottomWidth: 1,
   },
   header: {
+    width: "100%",
+    alignSelf: "center",
     flexDirection: "row",
     alignItems: "center",
-    paddingTop: 50,
     paddingBottom: 14,
-    borderBottomWidth: 1,
   },
   backButton: {
     minWidth: 44,
@@ -176,6 +211,17 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 20,
     fontWeight: "700",
+  },
+  scroll: {
+    flex: 1,
+    minHeight: 0,
+  },
+  scrollContent: {
+    paddingBottom: 32,
+  },
+  mainContainer: {
+    width: "100%",
+    alignSelf: "center",
   },
   sectionTitle: {
     fontSize: 12,

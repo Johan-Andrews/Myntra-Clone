@@ -13,6 +13,7 @@ import {
 } from "lucide-react-native";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/theme";
+import { useResponsive } from "@/hooks/useResponsive";
 
 const menuItems = [
   { icon: Package, label: "Orders", route: "/orders" },
@@ -25,6 +26,8 @@ export default function Profile() {
   const router = useRouter();
   const { user, logout } = useAuth();
   const { palette, tokens, preference, availableThemes, setThemePreference } = useTheme();
+  const { headerTopPadding } = useResponsive();
+  const maxContentWidth = 760;
 
   const handleLogout = async () => {
     await logout();
@@ -89,28 +92,37 @@ export default function Profile() {
       <View style={[styles.container, { backgroundColor: palette.background }]}>
         <View
           style={[
-            styles.header,
+            styles.headerOuter,
             { backgroundColor: palette.surface, borderBottomColor: palette.border },
           ]}
         >
-          <Text style={[styles.headerTitle, { color: palette.textPrimary }]}>Profile</Text>
-        </View>
-        <ScrollView contentContainerStyle={styles.guestContent}>
-          <View style={styles.emptyState}>
-            <User size={64} color={palette.primary} />
-            <Text style={[styles.emptyTitle, { color: palette.textPrimary }]}>
-              Please login to view your profile
-            </Text>
-            <TouchableOpacity
-              accessibilityRole="button"
-              accessibilityLabel="Login to your account"
-              style={[styles.loginButton, { backgroundColor: palette.primary }]}
-              onPress={() => router.push("/login")}
-            >
-              <Text style={[styles.loginButtonText, { color: palette.textOnPrimary }]}>LOGIN</Text>
-            </TouchableOpacity>
+          <View
+            style={[
+              styles.headerInner,
+              { maxWidth: maxContentWidth, paddingTop: headerTopPadding },
+            ]}
+          >
+            <Text style={[styles.headerTitle, { color: palette.textPrimary }]}>Profile</Text>
           </View>
-          {renderThemeSwitcher()}
+        </View>
+        <ScrollView style={styles.content} contentContainerStyle={styles.guestContent}>
+          <View style={[styles.mainContainer, { maxWidth: maxContentWidth }]}>
+            <View style={styles.emptyState}>
+              <User size={64} color={palette.primary} />
+              <Text style={[styles.emptyTitle, { color: palette.textPrimary }]}>
+                Please login to view your profile
+              </Text>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Login to your account"
+                style={[styles.loginButton, { backgroundColor: palette.primary }]}
+                onPress={() => router.push("/login")}
+              >
+                <Text style={[styles.loginButtonText, { color: palette.textOnPrimary }]}>LOGIN</Text>
+              </TouchableOpacity>
+            </View>
+            {renderThemeSwitcher()}
+          </View>
         </ScrollView>
       </View>
     );
@@ -120,61 +132,80 @@ export default function Profile() {
     <View style={[styles.container, { backgroundColor: palette.background }]}>
       <View
         style={[
-          styles.header,
+          styles.headerOuter,
           { backgroundColor: palette.surface, borderBottomColor: palette.border },
         ]}
       >
-        <Text style={[styles.headerTitle, { color: palette.textPrimary }]}>Profile</Text>
+        <View
+          style={[
+            styles.headerInner,
+            { maxWidth: maxContentWidth, paddingTop: headerTopPadding },
+          ]}
+        >
+          <Text style={[styles.headerTitle, { color: palette.textPrimary }]}>Profile</Text>
+        </View>
       </View>
 
-      <ScrollView style={styles.content}>
-        <View style={[styles.userInfo, { backgroundColor: palette.surface }]}>
-          <View style={[styles.avatar, { backgroundColor: palette.primary }]}>
-            <User size={40} color={palette.textOnPrimary} />
+      <ScrollView style={styles.content} contentContainerStyle={styles.scrollContent}>
+        <View style={[styles.mainContainer, { maxWidth: maxContentWidth }]}>
+          <View
+            style={[
+              styles.userInfo,
+              { backgroundColor: palette.surface, borderColor: palette.border },
+            ]}
+          >
+            <View style={[styles.avatar, { backgroundColor: palette.primary }]}>
+              <User size={40} color={palette.textOnPrimary} />
+            </View>
+            <View style={styles.userDetails}>
+              <Text style={[styles.userName, { color: palette.textPrimary }]}>{user.name}</Text>
+              <Text style={[styles.userEmail, { color: palette.textSecondary }]}>{user.email}</Text>
+            </View>
           </View>
-          <View style={styles.userDetails}>
-            <Text style={[styles.userName, { color: palette.textPrimary }]}>{user.name}</Text>
-            <Text style={[styles.userEmail, { color: palette.textSecondary }]}>{user.email}</Text>
+
+          <View
+            style={[
+              styles.menuSection,
+              { backgroundColor: palette.surface, borderColor: palette.border },
+            ]}
+          >
+            {menuItems.map((item) => (
+              <TouchableOpacity
+                key={item.route}
+                accessibilityRole="button"
+                accessibilityLabel={`Open ${item.label}`}
+                style={[
+                  styles.menuItem,
+                  { backgroundColor: palette.surface, borderBottomColor: palette.border },
+                ]}
+                onPress={() => router.push(item.route as any)}
+              >
+                <View style={styles.menuItemLeft}>
+                  <item.icon size={24} color={palette.textPrimary} />
+                  <Text style={[styles.menuItemLabel, { color: palette.textPrimary }]}>
+                    {item.label}
+                  </Text>
+                </View>
+                <ChevronRight size={24} color={palette.textSecondary} />
+              </TouchableOpacity>
+            ))}
           </View>
+
+          <View style={styles.themeWrap}>{renderThemeSwitcher()}</View>
+
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Logout"
+            style={[
+              styles.logoutButton,
+              { backgroundColor: palette.surface, borderColor: palette.danger },
+            ]}
+            onPress={handleLogout}
+          >
+            <LogOut size={24} color={palette.danger} />
+            <Text style={[styles.logoutText, { color: palette.danger }]}>Logout</Text>
+          </TouchableOpacity>
         </View>
-
-        <View style={styles.menuSection}>
-          {menuItems.map((item) => (
-            <TouchableOpacity
-              key={item.route}
-              accessibilityRole="button"
-              accessibilityLabel={`Open ${item.label}`}
-              style={[
-                styles.menuItem,
-                { backgroundColor: palette.surface, borderBottomColor: palette.border },
-              ]}
-              onPress={() => router.push(item.route as any)}
-            >
-              <View style={styles.menuItemLeft}>
-                <item.icon size={24} color={palette.textPrimary} />
-                <Text style={[styles.menuItemLabel, { color: palette.textPrimary }]}>
-                  {item.label}
-                </Text>
-              </View>
-              <ChevronRight size={24} color={palette.textSecondary} />
-            </TouchableOpacity>
-          ))}
-        </View>
-
-        <View style={styles.themeWrap}>{renderThemeSwitcher()}</View>
-
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel="Logout"
-          style={[
-            styles.logoutButton,
-            { backgroundColor: palette.surface, borderColor: palette.danger },
-          ]}
-          onPress={handleLogout}
-        >
-          <LogOut size={24} color={palette.danger} />
-          <Text style={[styles.logoutText, { color: palette.danger }]}>Logout</Text>
-        </TouchableOpacity>
       </ScrollView>
     </View>
   );
@@ -183,11 +214,16 @@ export default function Profile() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    minHeight: 0,
   },
-  header: {
-    padding: 15,
-    paddingTop: 50,
+  headerOuter: {
     borderBottomWidth: 1,
+  },
+  headerInner: {
+    width: "100%",
+    alignSelf: "center",
+    paddingHorizontal: 15,
+    paddingBottom: 12,
   },
   headerTitle: {
     fontSize: 24,
@@ -195,17 +231,26 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
+    minHeight: 0,
+  },
+  scrollContent: {
+    paddingBottom: 32,
+  },
+  mainContainer: {
+    width: "100%",
+    alignSelf: "center",
+    padding: 15,
   },
   guestContent: {
     flexGrow: 1,
-    padding: 15,
-    justifyContent: "space-between",
+    paddingBottom: 32,
+    justifyContent: "center",
   },
   emptyState: {
-    flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    padding: 20,
+    paddingVertical: 32,
+    paddingHorizontal: 20,
   },
   emptyTitle: {
     fontSize: 18,
@@ -216,9 +261,9 @@ const styles = StyleSheet.create({
   loginButton: {
     paddingHorizontal: 40,
     paddingVertical: 14,
-    borderRadius: 10,
     minHeight: 48,
     justifyContent: "center",
+    borderRadius: 10,
   },
   loginButtonText: {
     fontSize: 16,
@@ -228,6 +273,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     padding: 20,
+    borderRadius: 12,
+    borderWidth: 1,
   },
   avatar: {
     width: 72,
@@ -249,7 +296,10 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   menuSection: {
-    marginTop: 12,
+    marginTop: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    overflow: "hidden",
   },
   menuItem: {
     flexDirection: "row",
@@ -269,7 +319,7 @@ const styles = StyleSheet.create({
     marginLeft: 15,
   },
   themeWrap: {
-    padding: 15,
+    marginTop: 14,
   },
   themeSection: {
     padding: 15,
@@ -309,9 +359,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     padding: 14,
-    marginTop: 8,
-    marginBottom: 24,
-    marginHorizontal: 15,
+    marginTop: 16,
     borderRadius: 10,
     borderWidth: 1,
     minHeight: 48,

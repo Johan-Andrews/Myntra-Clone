@@ -13,6 +13,7 @@ import { api, extractApiError } from "@/services/api";
 import { useTheme } from "@/theme";
 import { OfflineBanner, StateView } from "@/components/StateView";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
+import { useResponsive } from "@/hooks/useResponsive";
 import { RecentlyViewedStrip } from "@/components/RecentlyViewedStrip";
 import { RecommendationsSection } from "@/components/RecommendationsSection";
 
@@ -35,6 +36,7 @@ export default function Home() {
   const router = useRouter();
   const { palette } = useTheme();
   const { isOffline } = useNetworkStatus();
+  const { productColumns, isWide, containerMaxWidth, headerTopPadding } = useResponsive();
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
   const [products, setProducts] = useState<any[]>([]);
@@ -81,173 +83,212 @@ export default function Home() {
     );
   }
 
+  const cardWidthPercent =
+    productColumns === 4 ? "23.5%" : productColumns === 3 ? "31.5%" : "48%";
+
   return (
-    <ScrollView style={[styles.container, { backgroundColor: palette.background }]}>
+    <View style={[styles.root, { backgroundColor: palette.background }]}>
       {isOffline ? <OfflineBanner /> : null}
       <View
         style={[
-          styles.header,
+          styles.headerOuter,
           { backgroundColor: palette.surface, borderBottomColor: palette.border },
         ]}
       >
-        <Text style={[styles.logo, { color: palette.textPrimary }]}>MYNTRA</Text>
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel="Search categories and products"
-          style={styles.searchButton}
-          onPress={() => router.push("/(tabs)/categories")}
+        <View
+          style={[
+            styles.headerInner,
+            { maxWidth: containerMaxWidth, paddingTop: headerTopPadding },
+          ]}
         >
-          <Search size={24} color={palette.textPrimary} />
-        </TouchableOpacity>
-      </View>
-
-      <Image
-        source={{
-          uri: "https://images.unsplash.com/photo-1445205170230-053b83016050?w=800&auto=format&fit=crop",
-        }}
-        style={styles.banner}
-      />
-
-      <RecentlyViewedStrip />
-      <RecommendationsSection title="YOU MAY ALSO LIKE" />
-
-      <View style={styles.section}>
-        <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle, { color: palette.textPrimary }]}>
-            SHOP BY CATEGORY
-          </Text>
+          <Text style={[styles.logo, { color: palette.textPrimary }]}>MYNTRA</Text>
           <TouchableOpacity
             accessibilityRole="button"
-            accessibilityLabel="View all categories"
-            style={styles.viewAll}
+            accessibilityLabel="Search categories and products"
+            style={styles.searchButton}
             onPress={() => router.push("/(tabs)/categories")}
           >
-            <Text style={[styles.viewAllText, { color: palette.primary }]}>View All</Text>
-            <ChevronRight size={20} color={palette.primary} />
+            <Search size={24} color={palette.textPrimary} />
           </TouchableOpacity>
         </View>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={styles.categoriesScroll}
-        >
-          {categories.length === 0 ? (
-            <Text style={[styles.emptyText, { color: palette.textSecondary }]}>
-              No categories available
-            </Text>
-          ) : (
-            categories.map((category) => (
+      </View>
+
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+      >
+        <View style={[styles.mainContainer, { maxWidth: containerMaxWidth }]}>
+          <Image
+            source={{
+              uri: "https://images.unsplash.com/photo-1445205170230-053b83016050?w=1200&auto=format&fit=crop",
+            }}
+            style={[
+              styles.banner,
+              isWide && styles.bannerWide,
+            ]}
+          />
+
+          <RecentlyViewedStrip />
+          <RecommendationsSection title="YOU MAY ALSO LIKE" />
+
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <Text style={[styles.sectionTitle, { color: palette.textPrimary }]}>
+                SHOP BY CATEGORY
+              </Text>
               <TouchableOpacity
-                key={category._id}
                 accessibilityRole="button"
-                accessibilityLabel={`Browse ${category.name}`}
-                style={styles.categoryCard}
+                accessibilityLabel="View all categories"
+                style={styles.viewAll}
                 onPress={() => router.push("/(tabs)/categories")}
               >
-                <Image source={{ uri: category.image }} style={styles.categoryImage} />
-                <Text style={[styles.categoryName, { color: palette.textPrimary }]}>
-                  {category.name}
-                </Text>
+                <Text style={[styles.viewAllText, { color: palette.primary }]}>View All</Text>
+                <ChevronRight size={20} color={palette.primary} />
               </TouchableOpacity>
-            ))
-          )}
-        </ScrollView>
-      </View>
-
-      <View style={styles.section}>
-        <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle, { color: palette.textPrimary }]}>
-            DEALS OF THE DAY
-          </Text>
-        </View>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={styles.dealsScroll}
-        >
-          {deals.map((deal) => (
-            <TouchableOpacity
-              key={deal.id}
-              accessibilityRole="button"
-              accessibilityLabel={`Deal ${deal.title}`}
-              style={styles.dealCard}
-              onPress={() => router.push("/(tabs)/categories")}
+            </View>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.categoriesScroll}
             >
-              <Image source={{ uri: deal.image }} style={styles.dealImage} />
-              <View style={[styles.dealOverlay, { backgroundColor: palette.overlay }]}>
-                <Text style={[styles.dealTitle, { color: palette.overlayText }]}>
-                  {deal.title}
+              {categories.length === 0 ? (
+                <Text style={[styles.emptyText, { color: palette.textSecondary }]}>
+                  No categories available
                 </Text>
-              </View>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
-      </View>
-
-      <View style={styles.section}>
-        <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle, { color: palette.textPrimary }]}>
-            TRENDING NOW
-          </Text>
-        </View>
-        {products.length === 0 ? (
-          <Text style={[styles.emptyText, { color: palette.textSecondary }]}>
-            No products available
-          </Text>
-        ) : (
-          <View style={styles.productsGrid}>
-            {products.map((item) => (
-              <TouchableOpacity
-                key={item._id}
-                accessibilityRole="button"
-                accessibilityLabel={`${item.brand} ${item.name}, ₹${item.price}`}
-                style={[
-                  styles.productCard,
-                  {
-                    backgroundColor: palette.surface,
-                    borderColor: palette.border,
-                    shadowColor: palette.shadow,
-                  },
-                ]}
-                onPress={() => handleProductPress(item._id)}
-              >
-                <Image source={{ uri: item.images?.[0] }} style={styles.productImage} />
-                <View style={styles.productInfo}>
-                  <Text style={[styles.brandName, { color: palette.textSecondary }]}>
-                    {item.brand}
-                  </Text>
-                  <Text style={[styles.productName, { color: palette.textPrimary }]}>
-                    {item.name}
-                  </Text>
-                  <View style={styles.priceRow}>
-                    <Text style={[styles.productPrice, { color: palette.textPrimary }]}>
-                      ₹{item.price}
+              ) : (
+                categories.map((category) => (
+                  <TouchableOpacity
+                    key={category._id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Browse ${category.name}`}
+                    style={styles.categoryCard}
+                    onPress={() => router.push("/(tabs)/categories")}
+                  >
+                    <Image source={{ uri: category.image }} style={styles.categoryImage} />
+                    <Text style={[styles.categoryName, { color: palette.textPrimary }]}>
+                      {category.name}
                     </Text>
-                    <Text style={[styles.discount, { color: palette.primary }]}>
-                      {item.discount}
+                  </TouchableOpacity>
+                ))
+              )}
+            </ScrollView>
+          </View>
+
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <Text style={[styles.sectionTitle, { color: palette.textPrimary }]}>
+                DEALS OF THE DAY
+              </Text>
+            </View>
+            <View style={isWide ? styles.dealsGridWide : styles.dealsColumn}>
+              {deals.map((deal) => (
+                <TouchableOpacity
+                  key={deal.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Deal ${deal.title}`}
+                  style={[styles.dealCard, isWide ? styles.dealCardWide : styles.dealCardMobile]}
+                  onPress={() => router.push("/(tabs)/categories")}
+                >
+                  <Image source={{ uri: deal.image }} style={styles.dealImage} />
+                  <View style={[styles.dealOverlay, { backgroundColor: palette.overlay }]}>
+                    <Text style={[styles.dealTitle, { color: palette.overlayText }]}>
+                      {deal.title}
                     </Text>
                   </View>
-                </View>
-              </TouchableOpacity>
-            ))}
+                </TouchableOpacity>
+              ))}
+            </View>
           </View>
-        )}
-      </View>
-    </ScrollView>
+
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <Text style={[styles.sectionTitle, { color: palette.textPrimary }]}>
+                TRENDING NOW
+              </Text>
+            </View>
+            {products.length === 0 ? (
+              <Text style={[styles.emptyText, { color: palette.textSecondary }]}>
+                No products available
+              </Text>
+            ) : (
+              <View style={styles.productsGrid}>
+                {products.map((item) => (
+                  <TouchableOpacity
+                    key={item._id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${item.brand} ${item.name}, ₹${item.price}`}
+                    style={[
+                      styles.productCard,
+                      {
+                        width: cardWidthPercent,
+                        backgroundColor: palette.surface,
+                        borderColor: palette.border,
+                        shadowColor: palette.shadow,
+                      },
+                    ]}
+                    onPress={() => handleProductPress(item._id)}
+                  >
+                    <Image source={{ uri: item.images?.[0] }} style={styles.productImage} />
+                    <View style={styles.productInfo}>
+                      <Text
+                        style={[styles.brandName, { color: palette.textSecondary }]}
+                        numberOfLines={1}
+                      >
+                        {item.brand}
+                      </Text>
+                      <Text
+                        style={[styles.productName, { color: palette.textPrimary }]}
+                        numberOfLines={1}
+                      >
+                        {item.name}
+                      </Text>
+                      <View style={styles.priceRow}>
+                        <Text style={[styles.productPrice, { color: palette.textPrimary }]}>
+                          ₹{item.price}
+                        </Text>
+                        <Text style={[styles.discount, { color: palette.primary }]}>
+                          {item.discount}
+                        </Text>
+                      </View>
+                    </View>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
+          </View>
+        </View>
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  root: {
     flex: 1,
+    minHeight: 0,
   },
-  header: {
+  headerOuter: {
+    borderBottomWidth: 1,
+  },
+  headerInner: {
+    width: "100%",
+    alignSelf: "center",
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    padding: 15,
-    paddingTop: 50,
-    borderBottomWidth: 1,
+    paddingHorizontal: 15,
+    paddingBottom: 12,
+  },
+  scroll: {
+    flex: 1,
+    minHeight: 0,
+  },
+  scrollContent: {
+    paddingBottom: 32,
+  },
+  mainContainer: {
+    width: "100%",
+    alignSelf: "center",
   },
   emptyText: {
     textAlign: "center",
@@ -266,8 +307,13 @@ const styles = StyleSheet.create({
   },
   banner: {
     width: "100%",
-    height: 200,
+    height: 190,
     resizeMode: "cover",
+  },
+  bannerWide: {
+    height: 300,
+    borderRadius: 12,
+    marginTop: 14,
   },
   section: {
     padding: 15,
@@ -294,10 +340,11 @@ const styles = StyleSheet.create({
   },
   categoriesScroll: {
     marginHorizontal: -15,
+    paddingHorizontal: 15,
   },
   categoryCard: {
     width: 100,
-    marginHorizontal: 8,
+    marginRight: 16,
     minHeight: 44,
   },
   categoryImage: {
@@ -310,15 +357,26 @@ const styles = StyleSheet.create({
     marginTop: 8,
     fontSize: 14,
   },
-  dealsScroll: {
-    marginHorizontal: -15,
+  dealsGridWide: {
+    flexDirection: "row",
+    gap: 16,
+  },
+  dealsColumn: {
+    flexDirection: "row",
+    gap: 12,
   },
   dealCard: {
-    width: 280,
-    height: 150,
-    marginHorizontal: 8,
+    height: 160,
     borderRadius: 10,
     overflow: "hidden",
+  },
+  dealCardWide: {
+    flex: 1,
+    height: 200,
+  },
+  dealCardMobile: {
+    flex: 1,
+    height: 140,
   },
   dealImage: {
     width: "100%",
@@ -329,21 +387,19 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    padding: 15,
+    padding: 14,
   },
   dealTitle: {
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: "bold",
   },
   productsGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    marginHorizontal: -6,
+    gap: 12,
   },
   productCard: {
-    width: "48%",
-    marginHorizontal: "1%",
-    marginBottom: 15,
+    marginBottom: 8,
     borderRadius: 10,
     borderWidth: 1,
     shadowOffset: { width: 0, height: 2 },
@@ -354,30 +410,32 @@ const styles = StyleSheet.create({
   },
   productImage: {
     width: "100%",
-    height: 200,
+    aspectRatio: 0.85,
+    resizeMode: "cover",
   },
   productInfo: {
     padding: 10,
   },
   brandName: {
-    fontSize: 14,
+    fontSize: 13,
     marginBottom: 2,
   },
   productName: {
-    fontSize: 16,
+    fontSize: 15,
     marginBottom: 5,
   },
   priceRow: {
     flexDirection: "row",
     alignItems: "center",
+    flexWrap: "wrap",
   },
   productPrice: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: "bold",
     marginRight: 8,
   },
   discount: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: "600",
   },
 });

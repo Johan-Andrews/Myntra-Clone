@@ -14,12 +14,14 @@ import { api, extractApiError } from "@/services/api";
 import { useTheme } from "@/theme";
 import { OfflineBanner, StateView } from "@/components/StateView";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
+import { useResponsive } from "@/hooks/useResponsive";
 
 export default function Wishlist() {
   const router = useRouter();
   const { user } = useAuth();
   const { palette } = useTheme();
   const { isOffline } = useNetworkStatus();
+  const { isWide, containerMaxWidth, headerTopPadding } = useResponsive();
   const [wishlist, setWishlist] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -62,11 +64,18 @@ export default function Wishlist() {
       <View style={[styles.container, { backgroundColor: palette.background }]}>
         <View
           style={[
-            styles.header,
+            styles.headerOuter,
             { backgroundColor: palette.surface, borderBottomColor: palette.border },
           ]}
         >
-          <Text style={[styles.headerTitle, { color: palette.textPrimary }]}>Wishlist</Text>
+          <View
+            style={[
+              styles.headerInner,
+              { maxWidth: containerMaxWidth, paddingTop: headerTopPadding },
+            ]}
+          >
+            <Text style={[styles.headerTitle, { color: palette.textPrimary }]}>Wishlist</Text>
+          </View>
         </View>
         <View style={styles.emptyState}>
           <Heart size={64} color={palette.primary} />
@@ -107,11 +116,18 @@ export default function Wishlist() {
       {isOffline ? <OfflineBanner /> : null}
       <View
         style={[
-          styles.header,
+          styles.headerOuter,
           { backgroundColor: palette.surface, borderBottomColor: palette.border },
         ]}
       >
-        <Text style={[styles.headerTitle, { color: palette.textPrimary }]}>Wishlist</Text>
+        <View
+          style={[
+            styles.headerInner,
+            { maxWidth: containerMaxWidth, paddingTop: headerTopPadding },
+          ]}
+        >
+          <Text style={[styles.headerTitle, { color: palette.textPrimary }]}>Wishlist</Text>
+        </View>
       </View>
 
       {wishlist.length === 0 ? (
@@ -124,52 +140,61 @@ export default function Wishlist() {
           icon={<Heart size={48} color={palette.primary} />}
         />
       ) : (
-        <ScrollView style={styles.content}>
-          {wishlist.map((item) => (
-            <TouchableOpacity
-              key={item._id}
-              accessibilityRole="button"
-              accessibilityLabel={`View ${item.productId?.brand} ${item.productId?.name}`}
-              style={[
-                styles.wishlistItem,
-                {
-                  backgroundColor: palette.surface,
-                  borderColor: palette.border,
-                  shadowColor: palette.shadow,
-                },
-              ]}
-              onPress={() => router.push(`/product/${item.productId?._id}`)}
-            >
-              <Image
-                source={{ uri: item.productId?.images?.[0] }}
-                style={styles.itemImage}
-              />
-              <View style={styles.itemInfo}>
-                <Text style={[styles.brandName, { color: palette.textSecondary }]}>
-                  {item.productId?.brand}
-                </Text>
-                <Text style={[styles.itemName, { color: palette.textPrimary }]}>
-                  {item.productId?.name}
-                </Text>
-                <View style={styles.priceContainer}>
-                  <Text style={[styles.price, { color: palette.textPrimary }]}>
-                    ₹{item.productId?.price}
-                  </Text>
-                  <Text style={[styles.discount, { color: palette.primary }]}>
-                    {item.productId?.discount}
-                  </Text>
-                </View>
-              </View>
+        <ScrollView style={styles.content} contentContainerStyle={styles.scrollContent}>
+          <View
+            style={[
+              styles.mainContainer,
+              { maxWidth: containerMaxWidth },
+              isWide && styles.gridWide,
+            ]}
+          >
+            {wishlist.map((item) => (
               <TouchableOpacity
+                key={item._id}
                 accessibilityRole="button"
-                accessibilityLabel={`Remove ${item.productId?.name} from wishlist`}
-                style={styles.removeButton}
-                onPress={() => handleDelete(item._id)}
+                accessibilityLabel={`View ${item.productId?.brand} ${item.productId?.name}`}
+                style={[
+                  styles.wishlistItem,
+                  isWide && styles.wishlistItemWide,
+                  {
+                    backgroundColor: palette.surface,
+                    borderColor: palette.border,
+                    shadowColor: palette.shadow,
+                  },
+                ]}
+                onPress={() => router.push(`/product/${item.productId?._id}`)}
               >
-                <Trash2 size={24} color={palette.danger} />
+                <Image
+                  source={{ uri: item.productId?.images?.[0] }}
+                  style={styles.itemImage}
+                />
+                <View style={styles.itemInfo}>
+                  <Text style={[styles.brandName, { color: palette.textSecondary }]}>
+                    {item.productId?.brand}
+                  </Text>
+                  <Text style={[styles.itemName, { color: palette.textPrimary }]}>
+                    {item.productId?.name}
+                  </Text>
+                  <View style={styles.priceContainer}>
+                    <Text style={[styles.price, { color: palette.textPrimary }]}>
+                      ₹{item.productId?.price}
+                    </Text>
+                    <Text style={[styles.discount, { color: palette.primary }]}>
+                      {item.productId?.discount}
+                    </Text>
+                  </View>
+                </View>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={`Remove ${item.productId?.name} from wishlist`}
+                  style={styles.removeButton}
+                  onPress={() => handleDelete(item._id)}
+                >
+                  <Trash2 size={24} color={palette.danger} />
+                </TouchableOpacity>
               </TouchableOpacity>
-            </TouchableOpacity>
-          ))}
+            ))}
+          </View>
         </ScrollView>
       )}
     </View>
@@ -179,11 +204,16 @@ export default function Wishlist() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    minHeight: 0,
   },
-  header: {
-    padding: 15,
-    paddingTop: 50,
+  headerOuter: {
     borderBottomWidth: 1,
+  },
+  headerInner: {
+    width: "100%",
+    alignSelf: "center",
+    paddingHorizontal: 15,
+    paddingBottom: 12,
   },
   headerTitle: {
     fontSize: 24,
@@ -191,7 +221,20 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
+    minHeight: 0,
+  },
+  scrollContent: {
+    paddingBottom: 32,
+  },
+  mainContainer: {
+    width: "100%",
+    alignSelf: "center",
     padding: 15,
+  },
+  gridWide: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 14,
   },
   emptyState: {
     flex: 1,
@@ -226,6 +269,10 @@ const styles = StyleSheet.create({
     shadowRadius: 3.84,
     elevation: 3,
     overflow: "hidden",
+  },
+  wishlistItemWide: {
+    width: "48.5%",
+    marginBottom: 4,
   },
   itemImage: {
     width: 100,

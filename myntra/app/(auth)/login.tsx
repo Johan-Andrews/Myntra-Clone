@@ -2,6 +2,9 @@ import React, { useState } from "react";
 import {
   ActivityIndicator,
   Image,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -9,14 +12,16 @@ import {
   View,
 } from "react-native";
 import { useRouter } from "expo-router";
-import { Eye, EyeOff } from "lucide-react-native";
+import { ArrowLeft, Eye, EyeOff } from "lucide-react-native";
 import { useAuth } from "@/context/AuthContext";
 import { extractApiError } from "@/services/api";
 import { useTheme } from "@/theme";
+import { useResponsive } from "@/hooks/useResponsive";
 
 export default function Login() {
   const { login } = useAuth();
   const { palette, tokens } = useTheme();
+  const { isWide, headerTopPadding } = useResponsive();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const router = useRouter();
@@ -42,143 +47,211 @@ export default function Login() {
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: palette.background }]}>
-      <Image
-        source={{
-          uri: "https://images.unsplash.com/photo-1483985988355-763728e1935b?q=80&w=2070&auto=format&fit=crop",
-        }}
-        style={styles.backgroundImage}
-      />
-      <View
-        style={[
-          styles.formContainer,
-          {
-            backgroundColor: palette.surface,
-            borderTopLeftRadius: tokens.radius.xl,
-            borderTopRightRadius: tokens.radius.xl,
-          },
+    <KeyboardAvoidingView
+      style={[styles.container, { backgroundColor: palette.background }]}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+    >
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingTop: headerTopPadding, paddingBottom: 32 },
         ]}
+        keyboardShouldPersistTaps="handled"
       >
-        <Text style={[styles.title, { color: palette.textPrimary }]}>Welcome to Myntra</Text>
-        <Text style={[styles.subtitle, { color: palette.textSecondary }]}>
-          Login to continue shopping
-        </Text>
-
-        {errorMessage ? (
-          <View
-            accessibilityRole="alert"
-            style={[
-              styles.errorBanner,
-              { backgroundColor: palette.dangerBg, borderColor: palette.danger },
-            ]}
-          >
-            <Text style={[styles.errorText, { color: palette.danger }]}>{errorMessage}</Text>
-          </View>
-        ) : null}
-
-        <TextInput
-          accessibilityLabel="Email address"
-          style={[
-            styles.input,
-            {
-              backgroundColor: palette.surfaceSecondary,
-              color: palette.textPrimary,
-              borderColor: palette.border,
-            },
-          ]}
-          placeholder="Email"
-          placeholderTextColor={palette.textMuted}
-          value={email}
-          onChangeText={setEmail}
-          autoCapitalize="none"
-          keyboardType="email-address"
-        />
-
-        <View
-          style={[
-            styles.passwordContainer,
-            {
-              backgroundColor: palette.surfaceSecondary,
-              borderColor: palette.border,
-            },
-          ]}
-        >
-          <TextInput
-            accessibilityLabel="Password"
-            style={[styles.passwordInput, { color: palette.textPrimary }]}
-            placeholder="Password"
-            placeholderTextColor={palette.textMuted}
-            value={password}
-            onChangeText={setPassword}
-            secureTextEntry={!showPassword}
-          />
+        <View style={styles.topRow}>
           <TouchableOpacity
             accessibilityRole="button"
-            accessibilityLabel={showPassword ? "Hide password" : "Show password"}
-            style={styles.eyeIcon}
-            onPress={() => setShowPassword(!showPassword)}
+            accessibilityLabel="Back to store"
+            onPress={() => router.replace("/(tabs)")}
+            style={styles.backBtn}
           >
-            {showPassword ? (
-              <EyeOff size={20} color={palette.textMuted} />
-            ) : (
-              <Eye size={20} color={palette.textMuted} />
-            )}
+            <ArrowLeft size={22} color={palette.textPrimary} />
           </TouchableOpacity>
         </View>
 
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel="Login"
-          style={[styles.button, { backgroundColor: palette.primary }]}
-          onPress={handleLogin}
-          disabled={isLoading}
+        <View
+          style={[
+            styles.card,
+            isWide && styles.cardWide,
+            {
+              backgroundColor: palette.surface,
+              borderColor: palette.border,
+              borderRadius: tokens.radius.lg,
+              shadowColor: palette.shadow,
+            },
+          ]}
         >
-          {isLoading ? (
-            <ActivityIndicator color={palette.textOnPrimary} />
-          ) : (
-            <Text style={[styles.buttonText, { color: palette.textOnPrimary }]}>LOGIN</Text>
-          )}
-        </TouchableOpacity>
+          <Image
+            source={{
+              uri: "https://images.unsplash.com/photo-1483985988355-763728e1935b?q=80&w=2070&auto=format&fit=crop",
+            }}
+            style={[styles.heroImage, isWide && styles.heroImageWide]}
+          />
 
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel="Go to sign up"
-          style={styles.signupLink}
-          onPress={() => router.push("/signup")}
-        >
-          <Text style={[styles.signupText, { color: palette.primary }]}>
-            Don&apos;t have an account? Sign Up
-          </Text>
-        </TouchableOpacity>
-      </View>
-    </View>
+          <View style={styles.formPane}>
+            <Text style={[styles.title, { color: palette.textPrimary }]}>Welcome to Myntra</Text>
+            <Text style={[styles.subtitle, { color: palette.textSecondary }]}>
+              Login to continue shopping
+            </Text>
+
+            {errorMessage ? (
+              <View
+                accessibilityRole="alert"
+                style={[
+                  styles.errorBanner,
+                  { backgroundColor: palette.dangerBg, borderColor: palette.danger },
+                ]}
+              >
+                <Text style={[styles.errorText, { color: palette.danger }]}>{errorMessage}</Text>
+              </View>
+            ) : null}
+
+            <TextInput
+              accessibilityLabel="Email address"
+              style={[
+                styles.input,
+                {
+                  backgroundColor: palette.surfaceSecondary,
+                  color: palette.textPrimary,
+                  borderColor: palette.border,
+                },
+              ]}
+              placeholder="Email"
+              placeholderTextColor={palette.textMuted}
+              value={email}
+              onChangeText={setEmail}
+              autoCapitalize="none"
+              keyboardType="email-address"
+            />
+
+            <View
+              style={[
+                styles.passwordContainer,
+                {
+                  backgroundColor: palette.surfaceSecondary,
+                  borderColor: palette.border,
+                },
+              ]}
+            >
+              <TextInput
+                accessibilityLabel="Password"
+                style={[styles.passwordInput, { color: palette.textPrimary }]}
+                placeholder="Password"
+                placeholderTextColor={palette.textMuted}
+                value={password}
+                onChangeText={setPassword}
+                secureTextEntry={!showPassword}
+              />
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={showPassword ? "Hide password" : "Show password"}
+                style={styles.eyeIcon}
+                onPress={() => setShowPassword(!showPassword)}
+              >
+                {showPassword ? (
+                  <EyeOff size={20} color={palette.textMuted} />
+                ) : (
+                  <Eye size={20} color={palette.textMuted} />
+                )}
+              </TouchableOpacity>
+            </View>
+
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Login"
+              style={[styles.button, { backgroundColor: palette.primary }]}
+              onPress={handleLogin}
+              disabled={isLoading}
+            >
+              {isLoading ? (
+                <ActivityIndicator color={palette.textOnPrimary} />
+              ) : (
+                <Text style={[styles.buttonText, { color: palette.textOnPrimary }]}>LOGIN</Text>
+              )}
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Go to sign up"
+              style={styles.signupLink}
+              onPress={() => router.push("/signup")}
+            >
+              <Text style={[styles.signupText, { color: palette.primary }]}>
+                Don&apos;t have an account? Sign Up
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    minHeight: 0,
   },
-  backgroundImage: {
-    width: "100%",
-    height: "45%",
-    position: "absolute",
-    top: 0,
-  },
-  formContainer: {
+  scroll: {
     flex: 1,
-    justifyContent: "center",
-    padding: 20,
-    marginTop: "52%",
+    minHeight: 0,
   },
-  title: {
-    fontSize: 28,
-    fontWeight: "bold",
+  scrollContent: {
+    flexGrow: 1,
+    paddingHorizontal: 16,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  topRow: {
+    width: "100%",
+    maxWidth: 880,
     marginBottom: 8,
   },
+  backBtn: {
+    minWidth: 44,
+    minHeight: 44,
+    justifyContent: "center",
+    alignItems: "center",
+    alignSelf: "flex-start",
+  },
+  card: {
+    width: "100%",
+    maxWidth: 460,
+    borderWidth: 1,
+    overflow: "hidden",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 6,
+    elevation: 3,
+  },
+  cardWide: {
+    maxWidth: 880,
+    flexDirection: "row",
+  },
+  heroImage: {
+    width: "100%",
+    height: 180,
+    resizeMode: "cover",
+  },
+  heroImageWide: {
+    width: "44%",
+    height: "auto",
+    minHeight: 420,
+  },
+  formPane: {
+    flex: 1,
+    padding: 24,
+    justifyContent: "center",
+  },
+  title: {
+    fontSize: 26,
+    fontWeight: "bold",
+    marginBottom: 6,
+  },
   subtitle: {
-    fontSize: 16,
-    marginBottom: 24,
+    fontSize: 15,
+    marginBottom: 20,
   },
   errorBanner: {
     padding: 12,
@@ -191,10 +264,10 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   input: {
-    padding: 15,
+    padding: 14,
     borderRadius: 10,
     borderWidth: 1,
-    marginBottom: 15,
+    marginBottom: 14,
     fontSize: 16,
     minHeight: 48,
   },
@@ -203,11 +276,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     borderRadius: 10,
     borderWidth: 1,
-    marginBottom: 15,
+    marginBottom: 14,
   },
   passwordInput: {
     flex: 1,
-    padding: 15,
+    padding: 14,
     fontSize: 16,
     minHeight: 48,
   },
@@ -218,25 +291,25 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   button: {
-    padding: 15,
+    padding: 14,
     borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
     minHeight: 48,
-    marginTop: 10,
+    marginTop: 8,
   },
   buttonText: {
     fontSize: 16,
     fontWeight: "bold",
   },
   signupLink: {
-    marginTop: 20,
+    marginTop: 16,
     alignItems: "center",
     justifyContent: "center",
     minHeight: 44,
   },
   signupText: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: "600",
   },
 });

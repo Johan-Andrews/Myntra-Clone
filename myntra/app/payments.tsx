@@ -27,6 +27,7 @@ import { getAuthToken } from "@/utils/storage";
 import { useTheme } from "@/theme";
 import { OfflineBanner, StateView } from "@/components/StateView";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
+import { useResponsive } from "@/hooks/useResponsive";
 
 type StatusFilter = "" | "pending" | "success" | "failed" | "refunded";
 type ModeFilter = "" | "CARD" | "UPI" | "COD";
@@ -36,6 +37,8 @@ export default function PaymentsScreen() {
   const { user } = useAuth();
   const { palette } = useTheme();
   const { isOffline } = useNetworkStatus();
+  const { isWide, headerTopPadding } = useResponsive();
+  const maxContentWidth = 1040;
 
   const [items, setItems] = useState<any[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -230,144 +233,153 @@ export default function PaymentsScreen() {
       {isOffline ? <OfflineBanner /> : null}
       <View
         style={[
-          styles.header,
+          styles.headerOuter,
           { backgroundColor: palette.surface, borderBottomColor: palette.border },
         ]}
       >
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-          onPress={() => router.back()}
-          style={styles.backBtn}
-        >
-          <ArrowLeft size={22} color={palette.textPrimary} />
-        </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: palette.textPrimary }]}>My Transactions</Text>
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel="Export transactions CSV"
-          onPress={handleExportCsv}
+        <View
           style={[
-            styles.csvBtn,
-            { backgroundColor: palette.primarySoft, borderColor: palette.primary },
+            styles.header,
+            { maxWidth: maxContentWidth, paddingTop: headerTopPadding },
           ]}
         >
-          <Download size={16} color={palette.primary} />
-          <Text style={[styles.csvBtnText, { color: palette.primary }]}>CSV</Text>
-        </TouchableOpacity>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+            onPress={() => router.back()}
+            style={styles.backBtn}
+          >
+            <ArrowLeft size={22} color={palette.textPrimary} />
+          </TouchableOpacity>
+          <Text style={[styles.headerTitle, { color: palette.textPrimary }]}>My Transactions</Text>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Export transactions CSV"
+            onPress={handleExportCsv}
+            style={[
+              styles.csvBtn,
+              { backgroundColor: palette.primarySoft, borderColor: palette.primary },
+            ]}
+          >
+            <Download size={16} color={palette.primary} />
+            <Text style={[styles.csvBtnText, { color: palette.primary }]}>CSV</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       <View
         style={[
-          styles.filtersBar,
+          styles.filtersOuter,
           { backgroundColor: palette.surface, borderBottomColor: palette.border },
         ]}
       >
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
-          {(["", "success", "pending", "failed", "refunded"] as StatusFilter[]).map((st) => {
-            const active = statusFilter === st;
-            return (
-              <TouchableOpacity
-                key={st || "all"}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: active }}
-                accessibilityLabel={`Filter status ${st || "All"}`}
-                onPress={() => setStatusFilter(st)}
-                style={[
-                  styles.filterChip,
-                  {
-                    backgroundColor: active ? palette.primary : palette.surfaceSecondary,
-                    borderColor: active ? palette.primary : palette.border,
-                  },
-                ]}
-              >
-                <Text
+        <View style={[styles.filtersBar, { maxWidth: maxContentWidth }]}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
+            {(["", "success", "pending", "failed", "refunded"] as StatusFilter[]).map((st) => {
+              const active = statusFilter === st;
+              return (
+                <TouchableOpacity
+                  key={st || "all"}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: active }}
+                  accessibilityLabel={`Filter status ${st || "All"}`}
+                  onPress={() => setStatusFilter(st)}
                   style={[
-                    styles.filterChipText,
-                    { color: active ? palette.textOnPrimary : palette.textPrimary },
+                    styles.filterChip,
+                    {
+                      backgroundColor: active ? palette.primary : palette.surfaceSecondary,
+                      borderColor: active ? palette.primary : palette.border,
+                    },
                   ]}
                 >
-                  {st ? st.toUpperCase() : "ALL STATUS"}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
+                  <Text
+                    style={[
+                      styles.filterChipText,
+                      { color: active ? palette.textOnPrimary : palette.textPrimary },
+                    ]}
+                  >
+                    {st ? st.toUpperCase() : "ALL STATUS"}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
 
-          {(["", "CARD", "UPI", "COD"] as ModeFilter[]).map((md) => {
-            const active = modeFilter === md;
-            return (
-              <TouchableOpacity
-                key={md || "all-mode"}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: active }}
-                accessibilityLabel={`Filter mode ${md || "All"}`}
-                onPress={() => setModeFilter(md)}
-                style={[
-                  styles.filterChip,
-                  {
-                    backgroundColor: active ? palette.primary : palette.surfaceSecondary,
-                    borderColor: active ? palette.primary : palette.border,
-                  },
-                ]}
-              >
-                <Text
+            {(["", "CARD", "UPI", "COD"] as ModeFilter[]).map((md) => {
+              const active = modeFilter === md;
+              return (
+                <TouchableOpacity
+                  key={md || "all-mode"}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: active }}
+                  accessibilityLabel={`Filter mode ${md || "All"}`}
+                  onPress={() => setModeFilter(md)}
                   style={[
-                    styles.filterChipText,
-                    { color: active ? palette.textOnPrimary : palette.textPrimary },
+                    styles.filterChip,
+                    {
+                      backgroundColor: active ? palette.primary : palette.surfaceSecondary,
+                      borderColor: active ? palette.primary : palette.border,
+                    },
                   ]}
                 >
-                  {md || "ALL MODES"}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
+                  <Text
+                    style={[
+                      styles.filterChipText,
+                      { color: active ? palette.textOnPrimary : palette.textPrimary },
+                    ]}
+                  >
+                    {md || "ALL MODES"}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
 
-        <View style={styles.sortRow}>
-          <TextInput
-            accessibilityLabel="Minimum amount in rupees"
-            style={[
-              styles.minAmountInput,
-              {
-                backgroundColor: palette.surfaceSecondary,
-                color: palette.textPrimary,
-                borderColor: palette.border,
-              },
-            ]}
-            placeholder="Min ₹"
-            placeholderTextColor={palette.textMuted}
-            keyboardType="numeric"
-            value={minAmountRupees}
-            onChangeText={setMinAmountRupees}
-          />
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel="Toggle sort field"
-            onPress={() =>
-              setSortBy((s) => (s === "createdAt" ? "amountPaise" : "createdAt"))
-            }
-            style={[
-              styles.sortBtn,
-              { backgroundColor: palette.surfaceSecondary, borderColor: palette.border },
-            ]}
-          >
-            <Text style={[styles.sortBtnText, { color: palette.textPrimary }]}>
-              Sort: {sortBy === "createdAt" ? "Date" : "Amount"}
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel="Toggle sort direction"
-            onPress={() => setSortDir((d) => (d === "desc" ? "asc" : "desc"))}
-            style={[
-              styles.sortBtn,
-              { backgroundColor: palette.surfaceSecondary, borderColor: palette.border },
-            ]}
-          >
-            <Text style={[styles.sortBtnText, { color: palette.textPrimary }]}>
-              {sortDir === "desc" ? "Newest/High ↓" : "Oldest/Low ↑"}
-            </Text>
-          </TouchableOpacity>
+          <View style={styles.sortRow}>
+            <TextInput
+              accessibilityLabel="Minimum amount in rupees"
+              style={[
+                styles.minAmountInput,
+                {
+                  backgroundColor: palette.surfaceSecondary,
+                  color: palette.textPrimary,
+                  borderColor: palette.border,
+                },
+              ]}
+              placeholder="Min ₹"
+              placeholderTextColor={palette.textMuted}
+              keyboardType="numeric"
+              value={minAmountRupees}
+              onChangeText={setMinAmountRupees}
+            />
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Toggle sort field"
+              onPress={() =>
+                setSortBy((s) => (s === "createdAt" ? "amountPaise" : "createdAt"))
+              }
+              style={[
+                styles.sortBtn,
+                { backgroundColor: palette.surfaceSecondary, borderColor: palette.border },
+              ]}
+            >
+              <Text style={[styles.sortBtnText, { color: palette.textPrimary }]}>
+                Sort: {sortBy === "createdAt" ? "Date" : "Amount"}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Toggle sort direction"
+              onPress={() => setSortDir((d) => (d === "desc" ? "asc" : "desc"))}
+              style={[
+                styles.sortBtn,
+                { backgroundColor: palette.surfaceSecondary, borderColor: palette.border },
+              ]}
+            >
+              <Text style={[styles.sortBtnText, { color: palette.textPrimary }]}>
+                {sortDir === "desc" ? "Newest/High ↓" : "Oldest/Low ↑"}
+              </Text>
+            </TouchableOpacity>
+          </View>
         </View>
       </View>
 
@@ -407,9 +419,10 @@ export default function PaymentsScreen() {
         />
       ) : (
         <FlatList
+          style={styles.list}
           data={items}
           keyExtractor={(item) => String(item._id)}
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={[styles.listContent, { maxWidth: maxContentWidth }]}
           onEndReached={handleLoadMore}
           onEndReachedThreshold={0.4}
           renderItem={({ item }) => {
@@ -470,9 +483,7 @@ export default function PaymentsScreen() {
                       ]}
                     >
                       <FileText size={15} color={palette.primary} />
-                      <Text style={[styles.actionChipText, { color: palette.primary }]}>
-                        PDF
-                      </Text>
+                      <Text style={[styles.actionChipText, { color: palette.primary }]}>PDF</Text>
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -495,10 +506,17 @@ export default function PaymentsScreen() {
         animationType="slide"
         onRequestClose={() => setAuditModalVisible(false)}
       >
-        <View style={[styles.modalBackdrop, { backgroundColor: palette.overlay }]}>
+        <View
+          style={[
+            styles.modalBackdrop,
+            isWide && styles.modalBackdropWide,
+            { backgroundColor: palette.overlay },
+          ]}
+        >
           <View
             style={[
               styles.modalCard,
+              isWide && styles.modalCardWide,
               { backgroundColor: palette.surface, borderColor: palette.border },
             ]}
           >
@@ -546,14 +564,18 @@ export default function PaymentsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    minHeight: 0,
+  },
+  headerOuter: {
+    borderBottomWidth: 1,
   },
   header: {
+    width: "100%",
+    alignSelf: "center",
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 15,
-    paddingTop: 50,
     paddingBottom: 12,
-    borderBottomWidth: 1,
   },
   backBtn: {
     minWidth: 44,
@@ -580,10 +602,14 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "700",
   },
+  filtersOuter: {
+    borderBottomWidth: 1,
+  },
   filtersBar: {
+    width: "100%",
+    alignSelf: "center",
     paddingVertical: 10,
     paddingHorizontal: 15,
-    borderBottomWidth: 1,
     gap: 10,
   },
   chipScroll: {
@@ -603,11 +629,12 @@ const styles = StyleSheet.create({
   },
   sortRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     gap: 8,
   },
   minAmountInput: {
-    width: 82,
+    width: 90,
     minHeight: 44,
     paddingHorizontal: 10,
     borderRadius: 8,
@@ -616,6 +643,7 @@ const styles = StyleSheet.create({
   },
   sortBtn: {
     flex: 1,
+    minWidth: 120,
     minHeight: 44,
     paddingHorizontal: 10,
     borderRadius: 8,
@@ -634,9 +662,17 @@ const styles = StyleSheet.create({
   noticeText: {
     fontSize: 13,
     fontWeight: "600",
+    textAlign: "center",
+  },
+  list: {
+    flex: 1,
+    minHeight: 0,
   },
   listContent: {
+    width: "100%",
+    alignSelf: "center",
     padding: 15,
+    paddingBottom: 32,
   },
   txCard: {
     borderRadius: 10,
@@ -708,11 +744,21 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "flex-end",
   },
+  modalBackdropWide: {
+    justifyContent: "center",
+    padding: 24,
+  },
   modalCard: {
-    maxHeight: "70%",
+    maxHeight: "75%",
     borderTopLeftRadius: 18,
     borderTopRightRadius: 18,
     borderWidth: 1,
+  },
+  modalCardWide: {
+    maxWidth: 600,
+    width: "100%",
+    alignSelf: "center",
+    borderRadius: 16,
   },
   modalHeader: {
     flexDirection: "row",
