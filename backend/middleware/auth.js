@@ -15,8 +15,13 @@ function extractBearerToken(req) {
   return header.slice(7).trim() || null;
 }
 
+function getJwtSecret() {
+  return process.env.JWT_SECRET || env.JWT_SECRET;
+}
+
 function signAuthToken(user) {
-  if (!env.JWT_SECRET) {
+  const secret = getJwtSecret();
+  if (!secret) {
     throw new Error("JWT_SECRET is not configured");
   }
   return jwt.sign(
@@ -25,7 +30,7 @@ function signAuthToken(user) {
       email: user.email,
       fullName: user.fullName,
     },
-    env.JWT_SECRET,
+    secret,
     { expiresIn: env.JWT_EXPIRES_IN }
   );
 }
@@ -36,7 +41,7 @@ function requireAuth(req, res, next) {
     if (!token) {
       return next(unauthorized("Authorization Bearer token is required"));
     }
-    const payload = jwt.verify(token, env.JWT_SECRET);
+    const payload = jwt.verify(token, getJwtSecret());
     req.user = {
       _id: payload.sub,
       email: payload.email,
@@ -55,7 +60,7 @@ function optionalAuth(req, res, next) {
     return next();
   }
   try {
-    const payload = jwt.verify(token, env.JWT_SECRET);
+    const payload = jwt.verify(token, getJwtSecret());
     req.user = {
       _id: payload.sub,
       email: payload.email,
